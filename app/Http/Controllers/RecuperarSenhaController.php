@@ -13,7 +13,7 @@ use Illuminate\Support\Facades\Mail;
 class RecuperarSenhaController extends Controller
 {
     // Conforme o requisito: usar e-mail institucional.
-    private const DOMINIOS_PERMITIDOS = ['aluno.iffar.edu.br', 'iffar.edu.br'];
+    private const DOMINIOS_PERMITIDOS = ['aluno.iffar.edu.br', 'iffar.edu.br', 'iffarroupilha.edu.br'];
 
     private const TEMPO_EXPIRACAO_MINUTOS = 3;
 
@@ -44,15 +44,15 @@ class RecuperarSenhaController extends Controller
             'email.email' => 'Informe um e-mail válido.',
         ]);
 
-        if (!$this->dominioValido($request->email)) {
+        if (! $this->dominioValido($request->email)) {
             return back()
-                ->withErrors(['email' => 'Use seu e-mail institucional (@aluno.iffar.edu.br ou @iffar.edu.br).'])
+                ->withErrors(['email' => 'Use seu e-mail institucional (@aluno.iffar.edu.br, @iffar.edu.br ou @iffarroupilha.edu.br).'])
                 ->onlyInput('email');
         }
 
         $user = User::where('email', $request->email)->first();
 
-        if (!$user) {
+        if (! $user) {
             return back()
                 ->withErrors(['email' => 'E-mail não cadastrado.'])
                 ->onlyInput('email');
@@ -87,7 +87,7 @@ class RecuperarSenhaController extends Controller
     {
         $email = $request->session()->get('recuperacao_email');
 
-        if (!$email) {
+        if (! $email) {
             return redirect()->route('password.request');
         }
 
@@ -106,7 +106,7 @@ class RecuperarSenhaController extends Controller
 
         $email = $request->session()->get('recuperacao_email');
 
-        if (!$email) {
+        if (! $email) {
             return redirect()->route('password.request');
         }
 
@@ -115,7 +115,7 @@ class RecuperarSenhaController extends Controller
             ->where('codigo', $request->codigo)
             ->first();
 
-        if (!$registro) {
+        if (! $registro) {
             return back()->withErrors(['codigo' => 'Código inválido.']);
         }
 
@@ -134,7 +134,7 @@ class RecuperarSenhaController extends Controller
         $email = $request->session()->get('recuperacao_email');
         $codigo = $request->session()->get('recuperacao_codigo_validado');
 
-        if (!$email || !$codigo) {
+        if (! $email || ! $codigo) {
             return redirect()->route('password.request');
         }
 
@@ -155,7 +155,7 @@ class RecuperarSenhaController extends Controller
         $email = $request->session()->get('recuperacao_email');
         $codigo = $request->session()->get('recuperacao_codigo_validado');
 
-        if (!$email || !$codigo) {
+        if (! $email || ! $codigo) {
             return redirect()
                 ->route('password.request')
                 ->withErrors(['email' => 'Inicie a recuperação de senha novamente.']);
@@ -166,7 +166,7 @@ class RecuperarSenhaController extends Controller
             ->where('codigo', $codigo)
             ->first();
 
-        if (!$registro || Carbon::parse($registro->expira_em)->isPast()) {
+        if (! $registro || Carbon::parse($registro->expira_em)->isPast()) {
             return redirect()
                 ->route('password.request')
                 ->withErrors(['email' => 'Código inválido ou expirado. Inicie o processo novamente.']);
@@ -174,7 +174,7 @@ class RecuperarSenhaController extends Controller
 
         $user = User::where('email', $email)->first();
 
-        if (!$user) {
+        if (! $user) {
             return redirect()
                 ->route('password.request')
                 ->withErrors(['email' => 'Usuário não encontrado.']);

@@ -1,58 +1,82 @@
-<p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
+# ByteShelf — executar no Laragon e VS Code
 
-<p align="center">
-<a href="https://github.com/laravel/framework/actions"><img src="https://github.com/laravel/framework/workflows/tests/badge.svg" alt="Build Status"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/dt/laravel/framework" alt="Total Downloads"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/v/laravel/framework" alt="Latest Stable Version"></a>
-<a href="https://packagist.org/packages/laravel/framework"><img src="https://img.shields.io/packagist/l/laravel/framework" alt="License"></a>
-</p>
+Esta é a versão com o frontend de frontBS.zip integrado ao backend Laravel corrigido. Os layouts anteriores simplificados foram substituídos pelas estruturas visuais fornecidas. O PHP continua responsável pelos dados, sessões, permissões, estoque e validações.
 
-## About Laravel
+## Instalação nova
 
-Laravel is a web application framework with expressive, elegant syntax. We believe development must be an enjoyable and creative experience to be truly fulfilling. Laravel takes the pain out of development by easing common tasks used in many web projects, such as:
+1. Extraia byteshelf-front-integrado.zip em uma pasta nova, por exemplo C:\laragon\www\byteshelf. Abra no VS Code a pasta que contém artisan e composer.json.
+2. No terminal do Laragon, confirme PHP 8.3+ compatível com composer.lock, Composer e Node 22.12+ (ou Node 20.19+ compatível). O Composer exige as extensões indicadas pelo lock; para instalar os ZIPs dos pacotes, habilite a extensão zip ou disponibilize 7-Zip. O projeto não depende de extensão do VS Code para executar.
+3. Dentro da pasta do projeto:
 
-- [Simple, fast routing engine](https://laravel.com/docs/routing).
-- [Powerful dependency injection container](https://laravel.com/docs/container).
-- Multiple back-ends for [session](https://laravel.com/docs/session) and [cache](https://laravel.com/docs/cache) storage.
-- Expressive, intuitive [database ORM](https://laravel.com/docs/eloquent).
-- Database agnostic [schema migrations](https://laravel.com/docs/migrations).
-- [Robust background job processing](https://laravel.com/docs/queues).
-- [Real-time event broadcasting](https://laravel.com/docs/broadcasting).
+~~~powershell
+composer install
+Copy-Item .env.example .env
+php artisan key:generate
+~~~
 
-Laravel is accessible, powerful, and provides tools required for large, robust applications.
+Esses passos de copiar .env e gerar chave são para instalação nova. Não sobrescreva seu .env existente nem troque uma chave já em uso.
 
-## Learning Laravel
+4. Escolha o banco LOCAL de desenvolvimento. O exemplo usa SQLite. Para um banco novo:
 
-Laravel has the most extensive and thorough [documentation](https://laravel.com/docs) and video tutorial library of all modern web application frameworks, making it a breeze to get started with the framework.
+~~~powershell
+if (-not (Test-Path database/database.sqlite)) { New-Item -ItemType File -Path database/database.sqlite }
+php artisan migrate
+php artisan storage:link
+~~~
 
-In addition, [Laracasts](https://laracasts.com) contains thousands of video tutorials on a range of topics including Laravel, modern PHP, unit testing, and JavaScript. Boost your skills by digging into our comprehensive video library.
+Para usar MySQL do Laragon, crie um banco local, configure DB_CONNECTION=mysql e os campos DB_HOST, DB_PORT, DB_DATABASE, DB_USERNAME e DB_PASSWORD no .env e execute as migrations nesse banco de desenvolvimento. O MySQL do seu computador não foi acessado nem validado nesta revisão.
 
-You can also watch bite-sized lessons with real-world projects on [Laravel Learn](https://laravel.com/learn), where you will be guided through building a Laravel application from scratch while learning PHP fundamentals.
+5. Instale e compile o frontend:
 
-## Agentic Development
+~~~powershell
+npm ci
+npm run build
+php artisan serve
+~~~
 
-Laravel's predictable structure and conventions make it ideal for AI coding agents like Claude Code, Cursor, and GitHub Copilot. Install [Laravel Boost](https://laravel.com/docs/ai) to supercharge your AI workflow:
+Abra o endereço informado pelo comando, normalmente http://127.0.0.1:8000. Ajuste APP_URL no .env para o endereço local que estiver usando. Os CSS e JS das telas originais são servidos de public/css e public/js. O build Vite continua funcionando.
 
-```bash
-composer require laravel/boost --dev
+## Testar sem configurar Google
 
-php artisan boost:install
-```
+Em um banco LOCAL de desenvolvimento, com APP_ENV=local, crie opcionalmente as contas fictícias:
 
-Boost provides your agent 15+ tools and skills that help agents build Laravel applications while following best practices.
+~~~powershell
+php artisan db:seed --class=DemoSeeder
+~~~
 
-## Contributing
+| Perfil | E-mail | Senha de demonstração |
+|---|---|---|
+| Administrador | admin@example.test | TesteLocal123! |
+| Usuário | aluno@example.test | TesteLocal123! |
 
-Thank you for considering contributing to the Laravel framework! The contribution guide can be found in the [Laravel documentation](https://laravel.com/docs/contributions).
+O comando só funciona no ambiente local, não é executado automaticamente e não sobrescreve contas existentes. Ele cria as contas, mas não importa os pedidos nem produtos fictícios usados na demonstração desta conversa. O ZIP não contém banco de dados.
 
-## Code of Conduct
+Não é necessário desativar o login: entre normalmente com a conta de teste. O administrador pode criar categorias e componentes e testar a reserva. O usuário comum pode adicionar componentes ao carrinho e solicitar empréstimos. Não use essas contas de demonstração em uma implantação pública.
 
-In order to ensure that the Laravel community is welcoming to all, please review and abide by the [Code of Conduct](https://laravel.com/docs/contributions#code-of-conduct).
+## Atualizar uma cópia já instalada
 
-## Security Vulnerabilities
+Preserve .env, arquivos de storage e banco existentes. Compare os arquivos do novo ZIP no VS Code. Em uma cópia de desenvolvimento do banco, execute php artisan migrate para aplicar somente migrations pendentes, inclusive a nova coluna observacao_devolucao. Execute php artisan optimize:clear se houver cache da versão anterior.
 
-If you discover a security vulnerability within Laravel, please send an e-mail to Taylor Otwell via [taylor@laravel.com](mailto:taylor@laravel.com). All security vulnerabilities will be promptly addressed.
+As migrations e os fluxos anteriores foram mantidos. Pedidos antigos continuam exigindo a conferência de estoque implementada na etapa anterior. Não há procedimento automático para adivinhar descontos históricos.
 
-## License
+## Google e e-mail
 
-The Laravel framework is open-sourced software licensed under the [MIT license](https://opensource.org/licenses/MIT).
+O cadastro público continua usando Google institucional. O formulário manual do frontend enviado está disponível apenas para administrador em /users/create. Assim, ele não permite que um visitante crie um administrador ou altere a sessão de quem o cadastrou.
+
+Configure GOOGLE_CLIENT_ID, GOOGLE_CLIENT_SECRET e GOOGLE_REDIRECT_URI somente no .env. A URL de callback cadastrada no provedor deve coincidir exatamente com a usada no ambiente local. O login Google real e a entrega real de e-mail ainda dependem dessa configuração e não foram executados nesta revisão.
+
+Para testar e-mail sem envio externo, mantenha MAIL_MAILER=log. Quando quiser enviar, configure o provedor usado pelo projeto. O formulário de mensagem preserva o visual recebido; o assunto padrão é Mensagem ByteShelf.
+
+## Verificações
+
+~~~powershell
+php artisan test
+php artisan route:list --except-vendor
+npm run build
+~~~
+
+Resultado final: 28 testes passaram, com 298 assertions. O build, Composer validate, compilação Blade e cache de rotas também passaram. Os testes usam SQLite em memória, sem dados reais.
+
+A configuração de GitHub Actions continua incluída apenas como arquivo local. Nada foi enviado ao GitHub: nenhum commit, push ou publicação.
+
+Consulte RELATORIO-FRONTEND.md para os detalhes e os arquivos alterados. RELATORIO.md registra a etapa anterior e não substitui o relatório atual.

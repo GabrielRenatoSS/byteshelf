@@ -1,29 +1,21 @@
-<!DOCTYPE html>
-<html lang="pt-br">
-<head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>ByteShelf - Pedido</title>
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="{{ asset('css/global.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/meus_pedidos.css') }}">
-</head>
-<body class="common-order-detail-body">
-    <header class="top-nav">
-        <div class="logo-container"><img src="../assets/logo_retangular_azul.jpeg" alt="ByteShelf" class="main-logo"></div>
-        <div class="nav-icons">
-            <i class="fa-solid fa-house" onclick="home()" title="Início"></i>
-            <i class="fa-solid fa-right-from-bracket" onclick="sair()" title="Sair"></i>
-            <i class="fa-solid fa-book-open" onclick="catalogo()" title="Catálogo"></i>
-            <i class="fa-solid fa-user" onclick="perfil()" title="Perfil"></i>
-            <i class="fa-solid fa-cart-shopping" onclick="carrinho()" title="Carrinho de empréstimos"></i>
-        </div>
-    </header>
+@extends('layouts.app')
+@section('title', 'ByteShelf - Pedido')
+@section('body-class', 'common-order-detail-body')
+@push('styles')
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+<link rel="stylesheet" href="{{ asset('css/global.css') }}">
+<link rel="stylesheet" href="{{ asset('css/meus_pedidos.css') }}">
+@endpush
+@section('content')
+
+    <x-navbar />
+    @php $veioDosPrazos = request()->query('origem') === 'prazos'; @endphp
 
     <main class="common-order-detail-page">
-        <button type="button" class="common-order-back-button" onclick="voltarPedidos()" aria-label="Voltar para meus pedidos"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></button>
-        <section id="common-order-detail" class="common-order-detail-card" aria-live="polite"></section>
+        <a class="common-order-back-button" href="{{ $veioDosPrazos ? route('prazos.index', request()->only('ano', 'mes', 'ordem')) : route('pedidos.index') }}"
+           aria-label="{{ $veioDosPrazos ? 'Voltar para prazos' : 'Voltar para meus pedidos' }}"><i class="fa-solid fa-arrow-left" aria-hidden="true"></i></a>
+        <section id="common-order-detail" class="common-order-detail-card" aria-live="polite">@include('orders.common-detail')</section>
     </main>
 
     <div class="common-order-modal" id="common-confirm-modal" aria-hidden="true">
@@ -41,14 +33,15 @@
         <section class="common-order-modal-card common-suggestion-modal-card" role="dialog" aria-modal="true" aria-labelledby="common-suggestion-title">
             <button type="button" class="common-modal-close" data-close-common-modal aria-label="Fechar"><i class="fa-solid fa-xmark" aria-hidden="true"></i></button>
             <h2 id="common-suggestion-title">Sugestão do administrador</h2>
-            <p id="common-suggestion-text" class="common-suggestion-text"></p>
+            <p id="common-suggestion-text" class="common-suggestion-text">{{ $pedido->justificativa }}</p>
+            @include('orders.suggestion-quantities')
             <div class="common-modal-actions">
-                <button type="button" id="accept-suggestion" class="common-action-button common-action-button--blue">ACEITAR SUGESTÃO</button>
-                <button type="button" id="reject-suggestion" class="common-action-button common-action-button--neutral">RECUSAR</button>
+                <form class="action-form" method="POST" action="{{ route('pedidos.aceitarSugestao',$pedido) }}">@csrf<button id="accept-suggestion" class="common-action-button common-action-button--blue">ACEITAR SUGESTÃO</button></form>
+                <form class="action-form" method="POST" action="{{ route('pedidos.recusarSugestao',$pedido) }}">@csrf<button id="reject-suggestion" class="common-action-button common-action-button--neutral">RECUSAR</button></form>
             </div>
         </section>
     </div>
 
-    <script src="{{ asset('js/meus_pedidos.js') }}"></script>
-</body>
-</html>
+    
+
+@endsection

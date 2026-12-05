@@ -2,9 +2,12 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\Categoria;
 use App\Models\Componente;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Validation\ValidationException;
 
 class ComponenteController extends Controller
 {
@@ -16,29 +19,33 @@ class ComponenteController extends Controller
         $query = Componente::query();
 
         if ($request->filled('pesquisa')) {
-            $query->where('name', 'like', '%' . $request->nome . '%');
+            $query->where('name', 'like', '%'.$request->pesquisa.'%');
         }
 
         if ($request->filled('categoria')) {
             $query->where('categoria_id', $request->categoria);
         }
 
+        $categorias = Categoria::orderBy('name')->get();
+        if ($request->boolean('estragados') && (int) auth()->user()->tipo === 1) {
+            $query->where('qt_estragada', '>', 0);
+        }
         $componentes = $query->paginate(12)->withQueryString();
         $tipoUsuario = auth()->user()->tipo;
 
         if ($tipoUsuario == 0) {
-            return view('catalogo_usuario', compact('componentes'));
+            return view('catalogo_usuario', compact('componentes', 'categorias'));
         }
 
-        return view('catalogo', compact('componentes'));
+        return view('catalogo', compact('componentes', 'categorias'));
     }
 
     /**
      * Show the form for creating a new resource.
      */
-    public function create()
+    public function create(Request $request)
     {
-        return view('componente.cadastro');
+        return $this->index($request);
     }
 
     /**
@@ -46,35 +53,26 @@ class ComponenteController extends Controller
      */
     public function store(Request $request)
     {
+        $this->validarFotos($request);
         $data = $request->validate([
-            'name' => 'required|string',
-            'descricao' => 'required|string',
-            'qt_total' => 'required|integer',
-            'qt_disponivel' => 'required|integer',
-            'qt_estragada' => 'required|integer',
+            'name' => 'required|string|max:255',
+            'descricao' => 'required|string|max:1000',
+            'qt_total' => 'required|integer|min:0',
+            'qt_disponivel' => 'required|integer|min:0',
+            'qt_estragada' => 'required|integer|min:0',
             'foto1' => 'nullable|image|max:2048',
             'foto2' => 'nullable|image|max:2048',
             'foto3' => 'nullable|image|max:2048',
             'foto4' => 'nullable|image|max:2048',
-            'categoria_id' => 'required|integer',
+            'categoria_id' => 'required|integer|exists:categorias,id',
         ]);
 
-        if ($request->hasFile('foto1')) {
-            $data['foto1'] = $request->file('foto1')->store('fotos_componentes', 'public');
-        }
-        if ($request->hasFile('foto2')) {
-            $data['foto2'] = $request->file('foto2')->store('fotos_componentes', 'public');
-        }
-        if ($request->hasFile('foto3')) {
-            $data['foto3'] = $request->file('foto3')->store('fotos_componentes', 'public');
-        }
-        if ($request->hasFile('foto4')) {
-            $data['foto4'] = $request->file('foto4')->store('fotos_componentes', 'public');
-        }
+        $this->validarEstoque($data);
+        DB::transaction(function () use ($request, $data) {
+            Componente::create($this->armazenarFotos($request, $data));
+        });
 
-        Componente::create($data);
-
-        return back();
+        return redirect()->route('catalogo')->with('success', 'Componente cadastrado.');
     }
 
     /**
@@ -83,9 +81,8 @@ class ComponenteController extends Controller
     public function show(string $id)
     {
         $componente = Componente::findOrFail($id);
-        return view('componente.show', [
-            'componente' => $componente,
-        ]);
+
+        return view(auth()->user()->tipo === 1 ? 'catalogo' : 'catalogo_usuario', ['componentes' => Componente::whereKey($id)->paginate(12), 'categorias' => Categoria::orderBy('name')->get()]);
     }
 
     /**
@@ -93,8 +90,9 @@ class ComponenteController extends Controller
      */
     public function edit(string $id)
     {
-        $componente = Componente::findOrFail($id);
-        return view('componente.edit', compact('componente'));
+        Componente::findOrFail($id);
+
+        return view('catalogo', ['componentes' => Componente::whereKey($id)->paginate(12), 'categorias' => Categoria::orderBy('name')->get()]);
     }
 
     /**
@@ -103,12 +101,14 @@ class ComponenteController extends Controller
     public function update(Request $request, string $id)
     {
         $componente = Componente::findOrFail($id);
+        $this->validarFotos($request);
         $data = $request->validate([
-            'name' => 'nullable|string',
-            'descricao' => 'nullable|string',
-            'qt_total' => 'nullable|integer',
-            'qt_disponivel' => 'nullable|integer',
-            'qt_estragada' => 'nullable|integer',
+            'name' => 'nullable|string|max:255',
+            'descricao' => 'nullable|string|max:1000',
+            'qt_total' => 'nullable|integer|min:0',
+            'qt_disponivel' => 'nullable|integer|min:0',
+            'qt_estragada' => 'nullable|integer|min:0',
+            'categoria_id' => 'nullable|integer|exists:categorias,id',
             'foto1' => 'nullable|image|max:2048',
             'foto2' => 'nullable|image|max:2048',
             'foto3' => 'nullable|image|max:2048',
@@ -116,43 +116,20 @@ class ComponenteController extends Controller
         ]);
 
         $data = array_filter($data, function ($value) {
-            return !is_null($value);
+            return ! is_null($value);
         });
 
-        if ($request->hasFile('foto1')) {
-            $path = $request->file('foto1')->store('fotos_componentes', 'public');
-            if ($componente->foto1) {
-                Storage::disk('public')->delete($componente->foto1);
+        DB::transaction(function () use ($componente, $data, $request) {
+            $locked = Componente::lockForUpdate()->findOrFail($componente->id);
+            $merged = array_merge($locked->toArray(), $data);
+            $reservado = $locked->pedidos()->where('ativo', 1)->where('estoque_reservado', 1)->sum('pedido_componentes.quantidade');
+            if ($merged['qt_total'] < $merged['qt_disponivel'] + $merged['qt_estragada'] + $reservado) {
+                throw ValidationException::withMessages(['qt_total' => 'O estoque deve incluir os componentes em pedidos ativos.']);
             }
-            $data['foto1'] = $path;
-        }
+            $locked->update($this->armazenarFotos($request, $data, $locked));
+        });
 
-        if ($request->hasFile('foto2')) {
-            $path = $request->file('foto2')->store('fotos_componentes', 'public');
-            if ($componente->foto2) {
-                Storage::disk('public')->delete($componente->foto2);
-            }
-            $data['foto2'] = $path;
-        }
-
-        if ($request->hasFile('foto3')) {
-            $path = $request->file('foto3')->store('fotos_componentes', 'public');
-            if ($componente->foto3) {
-                Storage::disk('public')->delete($componente->foto3);
-            }
-            $data['foto3'] = $path;
-        }
-
-        if ($request->hasFile('foto4')) {
-            $path = $request->file('foto4')->store('fotos_componentes', 'public');
-            if ($componente->foto4) {
-                Storage::disk('public')->delete($componente->foto4);
-            }
-            $data['foto4'] = $path;
-        }
-
-        $componente->update($data);
-        return redirect()->route('componente.show', $componente);
+        return redirect()->route('catalogo')->with('success', 'Componente atualizado com sucesso.');
     }
 
     /**
@@ -160,16 +137,46 @@ class ComponenteController extends Controller
      */
     public function destroy(Componente $componente)
     {
+        if ($componente->pedidos()->where('ativo', 1)->exists()) {
+            return back()->withErrors(['componente' => 'Este componente está em um pedido ativo.']);
+        }
         $componente->delete();
+
         return back();
     }
 
     public function estragados()
     {
-        $componentes = Componente::where('qt_estragada', '>', 0)
-            ->orderBy('qt_estragada', 'desc')
-            ->get();
+        return redirect()->route('catalogo', ['estragados' => 1]);
+    }
 
-        return view('componentes.estragados', compact('componentes'));
+    private function validarFotos(Request $request): void
+    {
+        $request->validate(['fotos' => 'sometimes|array|max:4', 'fotos.*' => 'image|max:2048']);
+    }
+
+    private function armazenarFotos(Request $request, array $data, ?Componente $componente = null): array
+    {
+        foreach (range(1, 4) as $numero) {
+            $campo = 'foto'.$numero;
+            $arquivo = $request->file($campo) ?? ($request->file('fotos', [])[$numero - 1] ?? null);
+            if (! $arquivo) {
+                continue;
+            }
+            $data[$campo] = $arquivo->store('fotos_componentes', 'public');
+            $anterior = $componente?->$campo;
+            if ($anterior) {
+                DB::afterCommit(fn () => Storage::disk('public')->delete($anterior));
+            }
+        }
+
+        return $data;
+    }
+
+    private function validarEstoque(array $dados): void
+    {
+        if ($dados['qt_total'] < $dados['qt_disponivel'] + $dados['qt_estragada']) {
+            throw ValidationException::withMessages(['qt_total' => 'O total deve incluir os disponíveis e estragados.']);
+        }
     }
 }

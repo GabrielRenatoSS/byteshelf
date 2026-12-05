@@ -1,5 +1,5 @@
 :root {
-    --order-blue: #0026ff;
+    --order-blue: var(--brand-blue);
     --order-header: #e9edff;
     --order-line: #ececec;
     --status-requested: #a9bcff;
@@ -439,7 +439,7 @@
 .order-action-button--orange { background: #fb7d18; }
 .order-action-button--purple { background: #7b56d9; }
 .order-action-button--pink { background: #f85cba; }
-.order-action-button--cyan { background: #158dcc; }
+.order-action-button--cyan { background: var(--brand-blue); }
 
 .order-no-actions {
     margin: 37px 0 0;

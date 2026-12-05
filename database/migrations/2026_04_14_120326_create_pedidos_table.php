@@ -19,14 +19,14 @@ return new class extends Migration
             $table->integer('max_renov')->nullable();
             $table->string('status');
             $table->boolean('ativo');
-            $table->boolean('tipo'); //0: pedido, 1:reserva
+            $table->boolean('tipo'); // 0: pedido, 1:reserva
             $table->string('justificativa')->nullable();
             $table->string('motivo')->nullable();
             $table->date('dt_retirada')->nullable();
             $table->date('dt_solic_entrega')->nullable();
             $table->date('dt_avaliacao')->nullable();
             $table->foreignId('user_id')->constrained('users')->onDelete('cascade');
-            $table->foreignId('avaliador_id')->constrained('users')->onDelete('set null')->nullable();
+            $table->foreignId('avaliador_id')->nullable()->constrained('users')->onDelete('set null');
             $table->timestamps();
         });
     }

@@ -2,13 +2,14 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use Illuminate\Http\Request;
-use Laravel\Socialite\Facades\Socialite;
 use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
-use App\Models\User;
+use Illuminate\Validation\ValidationException;
+use Laravel\Socialite\Facades\Socialite;
 
 class UserController extends Controller
 {
@@ -27,7 +28,7 @@ class UserController extends Controller
     public function handleGoogleCallback(Request $request)
     {
         try {
-            $googleUser = Socialite::driver('google')->stateless()->user();
+            $googleUser = Socialite::driver('google')->user();
         } catch (\Exception $e) {
             return redirect()->route('login')->withErrors([
                 'google' => 'Não foi possível autenticar com o Google.',
@@ -37,7 +38,7 @@ class UserController extends Controller
         $email = $googleUser->getEmail();
         $dominio = substr(strrchr($email, '@'), 1);
 
-        if (!in_array($dominio, $this->dominiosPermitidos)) {
+        if (! in_array($dominio, $this->dominiosPermitidos)) {
             return redirect()->route('login')->withErrors([
                 'google' => 'Use um e-mail institucional (@iffarroupilha.edu.br ou @aluno.iffar.edu.br).',
             ]);
@@ -49,7 +50,7 @@ class UserController extends Controller
             ->first();
 
         if ($user) {
-            if (!$user->google_id) {
+            if (! $user->google_id) {
                 $user->google_id = $googleUser->getId();
                 $user->save();
             }
@@ -67,18 +68,36 @@ class UserController extends Controller
         }
 
         Auth::login($user);
+        $request->session()->regenerate();
 
-        return redirect()->route('inicio');
+        return redirect()->route($user->precisaAceitarRegulamento() ? 'regulamento.show' : 'home');
     }
 
     /**
      * Display a listing of the resource.
      */
+    public function create()
+    {
+        return view('cadastro');
+    }
+
+    public function store(Request $request)
+    {
+        $dados = $request->validate(['name' => 'required|string|max:255', 'email' => 'required|email|max:255|unique:users,email', 'password' => 'required|string|min:8|max:255', 'cpf' => 'required|string|max:255', 'matricula' => 'required|string|max:255']);
+        $dominio = strtolower(substr(strrchr($dados['email'], '@'), 1));
+        if (! in_array($dominio, ['iffarroupilha.edu.br', 'aluno.iffar.edu.br', 'iffar.edu.br'], true)) {
+            throw ValidationException::withMessages(['email' => 'Use um e-mail institucional.']);
+        }
+        $dados['password'] = Hash::make($dados['password']);
+        User::create($dados + ['tipo' => 0, 'bloqueio' => 0]);
+
+        return redirect()->route('users.index')->with('success', 'Usuário cadastrado com sucesso.');
+    }
 
     public function index()
     {
         // Busca usuários ordenados por nome de A-Z com paginação de 10 por página
-        $users = User::orderBy('name', 'asc')->paginate(10);
+        $users = User::when(request('q'), fn ($query, $q) => $query->where(fn ($query) => $query->where('name', 'like', '%'.$q.'%')->orWhere('email', 'like', '%'.$q.'%')->orWhere('matricula', 'like', '%'.$q.'%')))->when(request('ordem') === 'alphabetical', fn ($query) => $query->orderBy('name'), fn ($query) => $query->orderBy('created_at', request('ordem') === 'oldest' ? 'asc' : 'desc')->orderBy('id', request('ordem') === 'oldest' ? 'asc' : 'desc'))->paginate(10)->withQueryString();
 
         // Mapeia os dados garantindo o retorno da foto ou da imagem padrão
         $users->getCollection()->transform(function ($user) {
@@ -94,9 +113,9 @@ class UserController extends Controller
                 'dt_nasc' => $user->dt_nasc,
                 'google_id' => $user->google_id,
                 'created_at' => $user->created_at,
-                'foto' => $user->foto 
-                    ? Storage::url($user->foto) 
-                    : asset('assets/foto.jpg'),
+                'foto' => $user->foto
+                    ? Storage::url($user->foto)
+                    : null,
             ];
         });
 
@@ -109,45 +128,12 @@ class UserController extends Controller
     public function show($id)
     {
         $user = User::findOrFail($id);
-        
-        $userData = [
-            'id' => $user->id,
-            'name' => $user->name,
-            'cpf' => $user->cpf,
-            'dt_nasc' => $user->dt_nasc,
-            'email' => $user->email,
-            'matricula' => $user->matricula,
-            'telefone' => $user->telefone,
-            'tipo' => $user->tipo, // Adicionado caso precises de verificar na view
-            'foto' => $user->foto 
-                ? Storage::url($user->foto) 
-                : '/fotos_usuarios/foto.jpg',
-        ];
 
         $isOwnProfile = auth()->id() === $user->id;
-        $tipoUsuarioLogado = auth()->user()->tipo; // Assumindo que a coluna na tabela users se chama 'tipo'
 
-        // 1. Se o utilizador visualizado for do tipo 0
-        if ($user->tipo == 0) {
-            return view('dados_pessoais_usuario', [
-                'user' => $userData,
-                'is_own_profile' => $isOwnProfile,
-            ]);
-        }
+        abort_unless($isOwnProfile || (int) auth()->user()->tipo === 1 || (int) $user->tipo === 1, 403);
 
-        // 2. Se for tipo 1 e estiver a olhar o próprio perfil
-        if ($isOwnProfile) {
-            return view('dados_pessoais', [
-                'user' => $userData,
-                'is_own_profile' => $isOwnProfile,
-            ]);
-        }
-
-        // 3. Se for tipo 1 a olhar o perfil de outro utilizador
-        return view('visualizar_usuario', [
-            'user' => $userData,
-            'is_own_profile' => $isOwnProfile,
-        ]);
+        return view($isOwnProfile ? 'users.profile' : 'visualizar_usuario', ['user' => $user, 'is_own_profile' => $isOwnProfile, 'editing' => false]);
     }
 
     /**
@@ -155,12 +141,13 @@ class UserController extends Controller
      */
     public function edit(string $id)
     {
-        if (auth()->id() != $id) {
+        if (auth()->id() != $id && (int) auth()->user()->tipo !== 1) {
             abort(403, 'Acesso negado');
         }
 
         $user = User::findOrFail($id);
-        return view('users.edit', compact('user'));
+
+        return view('users.profile', ['user' => $user, 'is_own_profile' => auth()->id() === $user->id, 'editing' => true]);
     }
 
     /**
@@ -168,18 +155,19 @@ class UserController extends Controller
      */
     public function update(Request $request, string $id)
     {
+        abort_unless(auth()->id() == $id || (int) auth()->user()->tipo === 1, 403);
         $user = User::findOrFail($id);
         $data = $request->validate([
-            'name' => 'required|string',
-            'cpf' => 'nullable|string',
+            'name' => 'required|string|max:255',
+            'cpf' => 'nullable|string|max:255',
             'dt_nasc' => 'nullable|date',
-            'matricula' => 'nullable|string',
-            'telefone' => 'nullable|string',
+            'matricula' => 'nullable|string|max:255',
+            'telefone' => 'nullable|string|max:255',
             'foto' => 'nullable|image|max:2048',
         ]);
 
         $data = array_filter($data, function ($value) {
-            return !is_null($value);
+            return ! is_null($value);
         });
 
         if ($request->hasFile('foto')) {
@@ -193,26 +181,32 @@ class UserController extends Controller
         }
 
         $user->update($data);
+
         return redirect()->route('users.show', $user->id);
     }
 
     /**
      * Remove the specified resource from storage.
      */
-    public function destroy(Request $request, $id) 
+    public function destroy(Request $request, $id)
     {
         $user = User::findOrFail($id);
         $authUser = auth()->user();
 
         if ($authUser->id === $user->id || $authUser->tipo === 1) {
+            if ($user->pedidos()->where('ativo', 1)->exists()) {
+                return back()->withErrors(['user' => 'Encerre os pedidos ativos antes de excluir este usuário.']);
+            }
             if ($authUser->id === $user->id) {
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
                 $user->delete();
+
                 return redirect('/');
             }
             $user->delete();
+
             return back();
         }
         abort(403);
@@ -221,7 +215,7 @@ class UserController extends Controller
     public function toggleBlock(Request $request, string $id)
     {
         $user = User::findOrFail($id);
-        
+
         if ($user->tipo == 0) {
             if ($user->bloqueio == 0) {
                 $user->bloqueio = 1;
@@ -230,7 +224,7 @@ class UserController extends Controller
                 $user->bloqueio = 0;
                 $mensagem = 'Usuário desbloqueado com sucesso!';
             }
-            
+
             $user->save();
 
             return back()->with('success', $mensagem);
@@ -243,12 +237,14 @@ class UserController extends Controller
     {
         $user = auth()->user();
 
-        $user->update([
-            'aceitou_regulamento' => true,
-            'regulamento_aceito_em' => now(),
-        ]);
+        if (! $user->aceitou_regulamento) {
+            $user->update([
+                'aceitou_regulamento' => true,
+                'regulamento_aceito_em' => now(),
+            ]);
+        }
 
-        return redirect()->route('inicio')->with('success', 'Regulamento aceito com sucesso!');
+        return redirect()->route('home')->with('success', 'Regulamento aceito com sucesso!');
     }
 
     public function verContatoAdm()
@@ -262,9 +258,9 @@ class UserController extends Controller
                     'name' => $adm->name,
                     'email' => $adm->email,
                     'telefone' => $adm->telefone,
-                    'foto' => $adm->foto 
-                        ? Storage::url($adm->foto) 
-                        : asset('fotos_usuarios/foto.jpg'),
+                    'foto' => $adm->foto
+                        ? Storage::url($adm->foto)
+                        : null,
                 ];
             });
 
@@ -273,38 +269,6 @@ class UserController extends Controller
 
     public function search(Request $request)
     {
-        $termo = $request->query('q', $request->query('search'));
-
-        if (!$termo) {
-            return redirect()->route('usuarios.index');
-        }
-
-        $users = User::where('name', 'like', "%{$termo}%")
-            ->orWhere('email', 'like', "%{$termo}%")
-            ->orderBy('name', 'asc')
-            ->paginate(10);
-
-        $users->appends(['q' => $termo]);
-
-        $users->getCollection()->transform(function ($user) {
-            return [
-                'id' => $user->id,
-                'name' => $user->name,
-                'cpf' => $user->cpf,
-                'telefone' => $user->telefone,
-                'tipo' => $user->tipo,
-                'matricula' => $user->matricula,
-                'email' => $user->email,
-                'bloqueio' => $user->bloqueio,
-                'dt_nasc' => $user->dt_nasc,
-                'google_id' => $user->google_id,
-                'created_at' => $user->created_at,
-                'foto' => $user->foto
-                    ? Storage::url($user->foto)
-                    : asset('assets/foto.jpg'),
-            ];
-        });
-
-        return view('usuarios', compact('users'));
+        return redirect()->route('users.index', ['q' => $request->query('q', $request->query('search'))]);
     }
 }

@@ -7,14 +7,22 @@ use Illuminate\Support\Facades\Auth;
 
 class LoginController extends Controller
 {
-    public function authenticate(Request $request) {
+    public function authenticate(Request $request)
+    {
         $credenciais = $request->validate([
             'email' => ['required'],
             'password' => ['required'],
         ]);
 
-        if(Auth::attempt($credenciais)) {
+        if (Auth::attempt($credenciais)) {
             $request->session()->regenerate();
+
+            if ($request->user()->precisaAceitarRegulamento()) {
+                $request->session()->forget('url.intended');
+
+                return redirect()->route('regulamento.show');
+            }
+
             return redirect()->intended(route('home'));
         } else {
             return back()->withErrors([
@@ -23,11 +31,13 @@ class LoginController extends Controller
         }
     }
 
-    public function logout(Request $request) {
+    public function logout(Request $request)
+    {
+        cookie()->queue(cookie()->forget('carrinho'));
         Auth::logout();
         $request->session()->invalidate();
         $request->session()->regenerateToken();
-        
+
         return redirect('/');
     }
 }

@@ -1,5 +1,5 @@
 :root {
-    --common-order-blue: #0026ff;
+    --common-order-blue: var(--brand-blue);
     --common-order-header: #e9edff;
     --common-order-line: #eeeeee;
     --common-status-requested: #a9bcff;

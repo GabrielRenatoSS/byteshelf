@@ -34,6 +34,7 @@ if (codes.length > 0) {
     });
 
     codes[0].addEventListener("paste", (e) => {
+        e.preventDefault();
         let paste = e.clipboardData.getData("text");
         paste = paste.replace(/[^0-9]/g, "").split("");
 

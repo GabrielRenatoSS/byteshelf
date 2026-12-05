@@ -4,8 +4,6 @@ namespace App\Models;
 
 // use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
-use Illuminate\Database\Eloquent\Attributes\Fillable;
-use Illuminate\Database\Eloquent\Attributes\Hidden;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
@@ -20,20 +18,24 @@ class User extends Authenticatable
      *
      * @return array<string, string>
      */
-
     protected $fillable = [
         'name', 'email', 'password', 'cpf', 'telefone',
-        'tipo', 'matricula', 'bloqueio', 'dt_nasc', 'foto'
+        'tipo', 'matricula', 'bloqueio', 'dt_nasc', 'foto', 'google_id', 'aceitou_regulamento', 'regulamento_aceito_em',
     ];
 
     protected $hidden = [
-        'password', 'remember_token'
+        'password', 'remember_token',
     ];
 
     protected function casts(): array
     {
         return [
             'email_verified_at' => 'datetime',
+            'tipo' => 'integer',
+            'receber_emails_notificacoes' => 'boolean',
+            'bloqueio' => 'boolean',
+            'aceitou_regulamento' => 'boolean',
+            'regulamento_aceito_em' => 'datetime',
         ];
     }
 
@@ -55,5 +57,10 @@ class User extends Authenticatable
     public function pedidosAvaliados()
     {
         return $this->hasMany(Pedido::class, 'avaliador_id');
+    }
+
+    public function precisaAceitarRegulamento(): bool
+    {
+        return (int) $this->tipo === 0 && ! $this->aceitou_regulamento;
     }
 }

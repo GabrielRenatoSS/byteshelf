@@ -1,0 +1,7 @@
+(() => {
+const input=document.getElementById('donation-photos');if(!input)return;
+let files=[];
+function render(){const transfer=new DataTransfer();files.forEach(file=>transfer.items.add(file));input.files=transfer.files;document.getElementById('donation-file-count').textContent=files.length+'/3';const list=document.getElementById('donation-file-list');list.replaceChildren();files.forEach((file,index)=>{const row=document.createElement('div');const name=document.createElement('span');name.textContent=file.name;const remove=document.createElement('button');remove.type='button';remove.textContent='Remover';remove.setAttribute('aria-label','Remover '+file.name);remove.addEventListener('click',()=>{files.splice(index,1);render();});row.append(name,remove);list.append(row);});}
+input.addEventListener('change',()=>{const proposed=[...files];for(const file of input.files)if(!proposed.some(old=>old.name===file.name&&old.size===file.size&&old.lastModified===file.lastModified))proposed.push(file);const error=proposed.length>3?'Envie no máximo três imagens.':proposed.some(file=>file.size>2*1024*1024)?'Cada imagem deve ter no máximo 2 MB.':'';document.getElementById('donation-file-error').textContent=error;if(!error)files=proposed;render();});
+const description=document.getElementById('donation-description');description.addEventListener('input',()=>document.getElementById('donation-description-count').textContent=description.value.length+'/200');
+})();

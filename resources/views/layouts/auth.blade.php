@@ -1,0 +1,1 @@
+<!DOCTYPE html><html lang="pt-BR"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>@yield('title','ByteShelf')</title>@stack('styles')<link rel="stylesheet" href="{{ asset('css/laravel.css') }}"></head><body class="auth-layout"><x-flash />@yield('content')<script src="{{ asset('js/login.js') }}" defer></script></body></html>

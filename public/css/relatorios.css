@@ -1,0 +1,84 @@
+
+.report-intro { font-size: 1.15rem; line-height: 1.5; margin-bottom: 18px; }
+
+.report-period {
+    display: flex;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    align-items: center;
+    gap: 16px;
+    min-width: 0;
+    padding: 15px;
+    border: 2px solid #e0e0e0;
+    border-radius: 18px;
+    font-size: 1.1rem;
+}
+
+.report-dates {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 8px;
+    padding: 8px;
+    border: 1px solid #dedede;
+    border-radius: 6px;
+    background: white;
+}
+
+.report-dates > i { color: var(--brand-blue); }
+
+.report-dates input {
+    padding: 4px;
+    border: 0;
+    background: white;
+    color: #171717;
+    font: inherit;
+    font-size: .95rem;
+}
+
+.report-form > button {
+    display: block;
+    width: min(100%, 480px);
+    margin: 20px auto 0;
+    padding: 13px 18px;
+    border: 1px solid #b5c0eb;
+    border-radius: 6px;
+    background: var(--brand-blue);
+    color: white;
+    font: inherit;
+    font-weight: 800;
+    cursor: pointer;
+}
+
+.report-results { margin-top: 36px; line-height: 1.5; }
+.report-results h3 { margin-top: 26px; }
+.report-results p { margin: 8px 0; }
+.report-results a { color: var(--brand-blue); }
+.report-table { overflow-x: auto; margin-top: 12px; }
+.report-table table { width: 100%; border-collapse: collapse; text-align: left; }
+.report-table td, .report-table th { padding: 10px 12px; border-bottom: 1px solid #dedede; }
+.report-table th { background: #ecefff; }
+.report-records { list-style: none; }
+.report-records li { padding: 10px 0; border-bottom: 1px solid #ededed; }
+
+.report-presets {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+    margin-bottom: 12px;
+}
+
+.report-presets button {
+    padding: 8px 12px;
+    border: 1px solid var(--brand-blue);
+    border-radius: 8px;
+    background: white;
+    color: var(--brand-blue);
+    font: inherit;
+    cursor: pointer;
+}
+
+.report-presets button[aria-pressed="true"] {
+    background: var(--brand-blue);
+    color: white;
+}
