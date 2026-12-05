@@ -2,142 +2,160 @@
 /* TELA INICIAL */
 /* ================================================= */
 
-
 .inicio {
     min-height: calc(100vh - 70px);
-
 
     display: flex;
     align-items: center;
 
-
     padding: 40px 6%;
 
-
-    gap: 110px;
+    gap: clamp(30px, 7vw, 110px);
 }
-
-
 
 
 /* ================================================= */
 /* BOAS-VINDAS */
 /* ================================================= */
 
-
 .boas-vindas {
     width: 50%;
 }
 
-
 .boas-vindas h1 {
-    font-size: 85px;
-
+    font-size: clamp(44px, 6vw, 85px);
 
     font-weight: 800;
 
-
     line-height: 1.35;
-
 
     color: #000;
 
-
-    margin-left: 50px;
+    margin-left: clamp(0px, 3vw, 50px);
 }
-
-
 
 
 /* ================================================= */
 /* OPÇÕES */
 /* ================================================= */
 
-
 .opcoes-inicio {
     display: flex;
 
-
     flex-direction: column;
-
 
     gap: 40px;
 
-
     width: 50%;
-   
+    
 }
-
-
 
 
 /* ================================================= */
 /* CADA OPÇÃO */
 /* ================================================= */
 
-
 .opcao {
+    text-decoration: none;
     display: flex;
-
 
     align-items: center;
 
-
     gap: 25px;
-
 
     cursor: pointer;
 
-
     width: fit-content;
-
 
     transition: 0.2s;
 }
-
-
 
 
 .opcao i {
-    color: #1437E8;
-
+    color: var(--brand-blue);
 
     font-size: 32px;
 
-
     transition: 0.2s;
 }
-
-
 
 
 .opcao span {
     font-size: 20px;
 
-
     font-weight: 400;
-
 
     color: #000;
 }
-
-
 
 
 /* ================================================= */
 /* HOVER */
 /* ================================================= */
 
-
 .opcao:hover {
     transform: translateX(8px);
 }
-
 
 .opcao:hover i {
     transform: translateX(5px);
 }
 
 
+body:has(.regulation-overlay) { overflow: hidden; }
 
+.regulation-overlay {
+    position: fixed;
+    inset: 0;
+    z-index: 20;
+    display: grid;
+    place-items: center;
+    padding: 16px;
+    background: rgb(18 26 52 / 42%);
+}
 
+.regulation-overlay-panel {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    width: min(100%, 720px);
+    max-height: min(85dvh, 720px);
+    padding: clamp(18px, 4vw, 34px);
+    background: white;
+    border-radius: 20px;
+    box-shadow: 0 20px 70px #0003;
+}
+
+.regulation-overlay-rules {
+    min-height: 0;
+    overflow: auto;
+    overscroll-behavior: contain;
+    padding: 12px 16px;
+    border: 1px solid #e0e4fa;
+    border-radius: 12px;
+    line-height: 1.6;
+}
+
+.regulation-overlay-rules ol { padding-inline-start: 24px; }
+.regulation-overlay-rules li + li { margin-top: 12px; }
+.regulation-overlay-panel form { text-align: center; }
+.regulation-overlay-panel button {
+    padding: 12px 18px;
+    border: 0;
+    border-radius: 9px;
+    background: var(--brand-blue);
+    color: white;
+    font-weight: 700;
+    cursor: pointer;
+}
+@media (max-width: 760px) {
+    .inicio {
+        flex-direction: column;
+        justify-content: center;
+        align-items: flex-start;
+    }
+
+    .boas-vindas, .opcoes-inicio { width: 100%; }
+    .boas-vindas h1 { margin-left: 0; }
+    .opcoes-inicio { gap: 22px; }
+}

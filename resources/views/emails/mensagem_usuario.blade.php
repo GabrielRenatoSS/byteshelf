@@ -8,6 +8,9 @@
     <h2>Mensagem do ByteShelf</h2>
 
     <p>{{ $mensagem }}</p>
+    @if ($link ?? null)
+        <p><a href="{{ $link }}">Ver detalhes no ByteShelf</a></p>
+    @endif
 
     <br>
 

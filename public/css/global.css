@@ -1,20 +1,19 @@
-@import url('https://fonts.googleapis.com/css2?family=Montserrat:wght@400;600;700&display=swap');
-
 :root {
-    --blue-main: #0022FF;
+    --blue-main: var(--brand-blue);
     --text-black: #1A1A1A;
     --grey-light: #F5F5F5;
 }
 
-
-* {
-    margin: 0; padding: 0; box-sizing: border-box;
-    font-family: 'Montserrat', sans-serif;
+* { 
+    margin: 0; padding: 0; box-sizing: border-box; 
+    font-family: 'Montserrat', sans-serif; 
 }
-
 
 /* Somente o Topo (Header), que o Catálogo e Carrinho também usam */
 .top-nav {
+    position: sticky;
+    top: 0;
+    z-index: 10;
     display: flex;
     justify-content: space-between;
     align-items: center;

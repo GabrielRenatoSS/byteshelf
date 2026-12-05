@@ -1,0 +1,50 @@
+.container.deadlines-container{height:auto;min-height:calc(100vh - 70px)}.deadlines-container .deadlines-content{padding:60px;overflow:visible;min-width:0}.deadlines-panel{max-width:900px}.deadlines-heading{display:flex;align-items:center;justify-content:space-between;margin-bottom:30px}.deadlines-heading h1{margin:0;font-weight:800}.deadline-sort{position:relative}.deadline-sort summary{list-style:none;color:var(--brand-blue);font-size:26px;cursor:pointer}.deadline-sort summary::-webkit-details-marker{display:none}.deadline-sort form{position:absolute;right:0;top:36px;width:208px;z-index:5;border:1px solid var(--brand-blue);background:white;border-radius:28px;padding:14px 8px;display:grid;gap:4px}.deadline-sort h2{font-size:20px;padding:4px 12px}.deadline-sort button{font:inherit;font-size:18px;text-align:left;border:0;background:white;padding:7px 12px;border-radius:8px;cursor:pointer}.deadline-sort button.selected{background:var(--brand-blue);color:white}.deadline-legend{display:flex;justify-content:space-between;gap:15px;border:1px solid #e9ecff;border-radius:32px;padding:10px 14px;flex-wrap:wrap}.deadline-legend :is(span,a){display:flex;align-items:center;gap:7px;font-size:20px}.deadline-legend i{display:inline-block;width:28px;height:28px;border-radius:50%}.deadline-year{display:flex;align-items:center;gap:12px;margin:24px 0;font-size:14px;flex-wrap:wrap}.deadline-year input{width:90px;padding:7px;border:1px solid #ddd;border-radius:8px;font:inherit}.deadline-year button,.calendar-archive{border:0;border-radius:8px;background:var(--brand-blue);color:white;padding:8px 14px;cursor:pointer}.deadline-year a{color:var(--brand-blue)}.deadline-month{margin:32px 0}.deadline-month-tab{display:inline-block;background:var(--brand-blue);color:white;font-size:23px;padding:15px 24px 23px;border-radius:32px 32px 0 0;min-width:250px;margin-bottom:-10px}.deadline-calendar{position:relative;background:white;border-radius:30px;padding:24px 20px;box-shadow:0 12px 60px #151a3810}.deadline-week,.deadline-days{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));text-align:center}.deadline-week{font-size:21px;margin-bottom:12px}.deadline-days{row-gap:8px}.deadline-day{position:relative;border:0;background:transparent;font:inherit;font-size:21px;min-height:48px;cursor:pointer;color:#111;padding:0}.deadline-day span{display:inline-grid;place-items:center;width:46px;height:46px;border-radius:50%}.deadline-day.vacation{color:#dc110b}.deadline-day.holiday{color:#188d08}.deadline-day.outside:not(.pickup,.due,.donation){opacity:.35}.deadline-day small{font-size:10px;position:absolute;right:12%;top:0;background:var(--brand-blue);color:#fff;border-radius:20px;padding:1px 4px}.deadline-day:focus-visible{outline:2px solid var(--brand-blue);border-radius:8px}.deadline-note{font-size:13px;line-height:1.6;color:#666}.calendar-management{margin-top:30px}.calendar-management summary{cursor:pointer;color:var(--brand-blue);font-weight:600}.calendar-management .backend-form{margin:20px 0}.calendar-period{padding:16px 0;border-bottom:1px solid #eee}#deadline-dialog{margin:auto;width:min(500px,90vw);max-height:85vh;overflow:auto;border:0;border-radius:24px;padding:28px;box-shadow:0 16px 60px #0002}#deadline-dialog h2{margin-bottom:20px;font-size:24px}#deadline-dialog p{margin:18px 0 8px;line-height:1.5}#deadline-dialog a{color:var(--brand-blue)}#deadline-dialog button{background:var(--brand-blue);color:white;border:0;border-radius:8px;padding:10px 20px;margin-top:20px;cursor:pointer}
+@media(max-width:1200px){.deadlines-container .deadlines-content{padding:50px 30px}.deadline-legend :is(span,a){font-size:16px}.deadline-legend i{width:22px;height:22px}}
+@media(max-width:920px){.container.deadlines-container{flex-direction:column!important}.deadlines-container>.sidebar{width:calc(100% - 40px);min-width:0;margin:25px 20px 0}.deadlines-container .deadlines-content{padding:35px 20px;width:100%}}
+@media(max-width:620px){.deadline-calendar{padding:20px 8px}.deadline-week{font-size:14px}.deadline-day{font-size:16px;min-height:40px}.deadline-day span{width:34px;height:34px}.deadline-legend{gap:10px}.deadline-legend :is(span,a){font-size:13px}.deadline-legend i{width:18px;height:18px}.deadline-month-tab{font-size:20px;min-width:210px}.deadline-day small{right:0}}
+
+.deadline-month-tab{position:relative}
+.deadline-month-tab>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:14px;font-weight:700}
+.deadline-month-tab>summary::-webkit-details-marker{display:none}
+.deadline-month-tab>summary i{font-size:14px}
+.deadline-period-form{position:absolute;top:calc(100% - 8px);left:0;z-index:6;width:270px;max-width:calc(100vw - 50px);display:grid;gap:10px;border:1px solid var(--brand-blue);border-radius:28px;background:white;color:#151515;padding:22px;box-shadow:0 12px 35px #10184c12;font-size:16px;line-height:1.4}
+.deadline-period-form label{font-weight:600}
+.deadline-period-form select,.deadline-period-form input{width:100%;min-width:0;border:1px solid #dbe0ff;border-radius:12px;background:white;color:#151515;padding:9px 12px;font:inherit}
+.deadline-period-form .deadline-period-apply{border:0;border-radius:10px;background:var(--brand-blue);color:white;font:inherit;font-weight:600;padding:10px;cursor:pointer}
+.deadline-period-form input:focus-visible,.deadline-period-form select:focus-visible{outline:2px solid var(--brand-blue);outline-offset:2px}
+.deadline-month-tab>summary:focus-visible{outline:2px solid white;outline-offset:4px}
+.deadlines-panel {
+    --deadline-today: #b9baff;
+    --deadline-pickup: #bce5fb;
+    --deadline-return: #fa7c18;
+    --deadline-donation: #9ddfc5;
+}
+
+.deadline-legend a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.deadline-legend .today, .deadline-day.current span { background: var(--deadline-today); }
+.deadlines-panel i.retirada, .deadline-day.pickup:not(.multiple-events, .current) span { background: var(--deadline-pickup); }
+.deadlines-panel i.devolucao, .deadline-day.due:not(.multiple-events, .current) span { background: var(--deadline-return); }
+.deadlines-panel i.doacao, .deadline-day.donation:not(.multiple-events, .current) span { background: var(--deadline-donation); }
+
+.deadline-day.current span {
+    outline: 2px solid #676bd7;
+    outline-offset: 2px;
+}
+
+#prazo-hoje { scroll-margin-top: 100px; }
+
+.deadline-day .deadline-event-markers {
+    display: flex;
+    justify-content: center;
+    gap: 3px;
+    inset: auto 0 -2px;
+    padding: 0;
+    background: transparent;
+}
+
+.deadline-event-markers i {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    border: 1px solid #283147;
+}

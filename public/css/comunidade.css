@@ -1,0 +1,133 @@
+.container.community-container{height:auto;min-height:calc(100vh - 70px)}.community-container .community-content{padding:60px;min-width:0;overflow:visible}.community-panel{max-width:1050px}.community-content h1{margin:0 0 24px;font-weight:800}.contact-intro{font-size:19px;line-height:1.6;margin:32px 0}.contact-list{display:grid;gap:26px}.contact-card{display:flex;gap:14px;align-items:flex-start;background:white;border-radius:32px;padding:22px;box-shadow:0 12px 55px #151a3809}.contact-avatar{width:42px;height:42px;flex:0 0 42px;border-radius:50%;overflow:hidden;display:grid;place-items:center;background:#edf0ff;color:var(--brand-blue)}.contact-avatar img{width:100%;height:100%;object-fit:cover}.contact-card h2{font-size:18px;margin-bottom:14px;font-weight:700}.contact-card p{font-size:16px;margin-top:9px;line-height:1.5;overflow-wrap:anywhere}.contact-card a{color:var(--brand-blue);text-decoration:none}.contact-card a:hover{text-decoration:underline}.donation-intro{color:var(--brand-blue);font-size:18px;line-height:1.6;margin-bottom:38px}.donation-form{display:grid;grid-template-columns:minmax(170px,.72fr) minmax(0,1fr);gap:22px;background:white;border-radius:36px;padding:16px;box-shadow:0 10px 65px #151a380b}.donation-upload{position:relative;display:flex;flex-direction:column;justify-content:center;align-items:center;background:#ecefff;border:2px solid #e0e5ff;border-radius:30px;min-height:320px;padding:24px 18px 46px;color:var(--brand-blue)}.donation-upload>label{display:flex;flex-direction:column;align-items:center;text-align:center;font-size:24px;line-height:1.5;cursor:pointer;max-width:250px}.donation-upload>label i{font-size:30px;margin-top:20px}.donation-upload>span{position:absolute;bottom:18px;right:24px;font-size:17px}.donation-fields{display:flex;flex-direction:column;gap:16px;min-width:0}.donation-damage{display:flex;justify-content:space-between;align-items:center;gap:12px;font-size:20px;padding:12px 4px;position:relative}.donation-damage input[type=checkbox]{position:absolute;right:0;opacity:0;width:58px;height:32px;cursor:pointer}.donation-damage>span[aria-hidden=true]{position:relative;width:58px;height:32px;border-radius:22px;background:#737780;flex:0 0 58px;pointer-events:none}.donation-damage>span[aria-hidden=true]:after{content:'';position:absolute;left:5px;top:5px;width:22px;height:22px;background:white;border-radius:50%;transition:transform .15s}.donation-damage input:checked+span:after{transform:translateX(26px)}.donation-damage input:focus-visible+span{outline:2px solid var(--brand-blue);outline-offset:4px}.donation-description{flex:1;position:relative;min-height:190px}.donation-description textarea{resize:vertical;width:100%;height:100%;min-height:190px;border:2px solid #edf0ff;border-radius:20px;padding:22px 22px 42px;font:inherit;font-size:21px;line-height:1.5;outline-color:var(--brand-blue)}.donation-description textarea::placeholder{color:#999}.donation-description>span{position:absolute;bottom:15px;right:20px;color:#999;font-size:16px}.donation-submit{background:var(--brand-blue);color:white;border:0;border-radius:16px;font:inherit;font-size:27px;font-weight:700;padding:14px;cursor:pointer}.donation-proposals{display:grid;gap:24px;margin-top:30px}.donation-proposal{background:white;border-radius:32px;overflow:hidden;box-shadow:0 12px 55px #151a3809}.donation-proposal header{display:flex;justify-content:space-between;align-items:center;gap:16px;background:#ecefff;padding:24px;text-align:center}.donation-proposal strong{font-size:16px;font-weight:700}.donation-proposal header p{margin-top:14px;font-size:17px}.donation-proposal header>a{background:var(--brand-blue);color:white;text-decoration:none;border-radius:12px;font-weight:700;padding:11px 16px;font-size:17px;white-space:nowrap}.donation-status{display:inline-block;background:#cdced6;border-radius:20px;padding:4px 9px;font-size:15px}.donation-comment{padding:38px 26px;text-align:center;color:#888;font-size:18px;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere}.donation-file-list{width:100%;font-size:12px;margin-top:16px}.donation-file-list>div{display:flex;gap:8px;align-items:center;margin-top:6px}.donation-file-list span{min-width:0;flex:1;overflow-wrap:anywhere}.donation-file-list button{border:0;background:transparent;color:var(--brand-blue);cursor:pointer;padding:4px}.donation-upload [role=alert]{font-size:12px;color:#a00}.donation-empty{font-size:15px;color:#777;text-align:center;padding:30px}.donation-detail{background:white;padding:28px;border-radius:28px;margin-top:24px;box-shadow:0 12px 55px #151a3809}.donation-detail p{margin:18px 0;line-height:1.6;white-space:pre-line;overflow-wrap:anywhere}.donation-gallery{display:flex;gap:14px;flex-wrap:wrap}.donation-gallery img{width:150px;height:150px;object-fit:contain;border:1px solid #edf0ff;border-radius:14px}.donation-cancel{border:1px solid var(--brand-blue);background:white;color:var(--brand-blue);padding:10px 18px;border-radius:10px;font:inherit;cursor:pointer}.donation-back{display:inline-block;color:var(--brand-blue);text-decoration:none;margin-bottom:20px}
+@media(max-width:1200px){.community-container .community-content{padding:50px 30px}.donation-upload>label{font-size:20px}.donation-damage{font-size:17px}.donation-proposal header{flex-wrap:wrap}.donation-description textarea{font-size:18px}}
+@media(max-width:920px){.container.community-container{flex-direction:column!important}.community-container>.sidebar{width:calc(100% - 40px);min-width:0;margin:25px 20px 0}.community-container .community-content{padding:35px 20px;width:100%}}
+@media(max-width:620px){.donation-form{grid-template-columns:1fr}.donation-upload{min-height:210px}.contact-intro,.donation-intro{font-size:16px}.contact-card{padding:18px;border-radius:24px}.contact-card p{font-size:14px}.donation-proposal header{justify-content:center}.donation-proposal strong{font-size:14px}}
+
+.donation-damage input:checked + span,
+.donation-damage .donation-switch-indicator.is-active {
+    background: var(--brand-blue);
+}
+
+.donation-damage .donation-switch-indicator.is-active::after {
+    transform: translateX(26px);
+}
+
+.donation-status--approved { background: #a4ef9a; }
+.donation-status--denied { background: #f6a2aa; }
+
+.donation-proposal header .donation-proposal-action {
+    display: inline-block;
+    background: var(--brand-blue);
+    color: white;
+    border: 0;
+    border-radius: 10px;
+    padding: 10px 14px;
+    font: inherit;
+    font-weight: 700;
+    text-decoration: none;
+    cursor: pointer;
+}
+
+.donation-proposal header .donation-proposal-action:disabled {
+    background: #707070;
+    cursor: default;
+}
+
+.donation-review,
+.donation-proposal-body {
+    display: flex;
+    gap: 16px;
+    padding: 20px 24px;
+}
+
+.donation-review p,
+.donation-proposal-description {
+    margin-top: 6px;
+    white-space: pre-wrap;
+    overflow-wrap: anywhere;
+    line-height: 1.5;
+}
+
+.donation-proposal-body {
+    border-bottom: 2px solid #f0f0f0;
+    align-items: flex-start;
+}
+
+.donation-proposal-body .donation-gallery {
+    flex: 0 1 170px;
+}
+
+.donation-proposal-info {
+    flex: 1;
+    min-width: 0;
+}
+
+.donation-proposal-delivery { margin-top: 12px; }
+
+.donation-damage-readonly {
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    padding: 0;
+    font-size: 17px;
+}
+
+@media (max-width: 620px) {
+    .donation-proposal-body { flex-direction: column; }
+    .donation-proposal-body .donation-gallery { flex: auto; }
+}
+.donation-review-actions,
+.donation-dialog-actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 12px;
+    margin-top: 20px;
+}
+
+.donation-review-actions {
+    justify-content: center;
+    margin-top: 14px;
+    padding-top: 26px;
+    border-top: 3px solid #dedede;
+}
+
+.donation-dialog-actions { gap: 22px; }
+
+.donation-decision {
+    padding: 12px 16px;
+    border: 0;
+    border-radius: 6px;
+    color: white;
+    font: inherit;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+.donation-decision.approve { background: #00d568; }
+.donation-decision.reject { background: #c7140d; }
+.donation-decision.back { background: var(--brand-blue); }
+
+.donation-review-dialog {
+    margin: auto;
+    width: min(600px, calc(100% - 32px));
+    max-height: calc(100dvh - 32px);
+    padding: clamp(16px, 4vw, 28px);
+    border: 1px solid #cbced9;
+    border-radius: 8px;
+    background: white;
+    color: #101010;
+}
+
+.donation-review-dialog::backdrop { background: rgb(255 255 255 / 76%); }
+.donation-review-dialog h2 { font-size: clamp(18px, 3vw, 25px); }
+.donation-review-dialog textarea {
+    display: block;
+    width: 100%;
+    min-height: clamp(100px, 30dvh, 200px);
+    margin-top: 12px;
+    padding: 12px;
+    resize: vertical;
+    border: 1px solid #cbced9;
+    border-radius: 6px;
+    font: inherit;
+}
+.donation-review-dialog textarea::placeholder { color: #959595; }

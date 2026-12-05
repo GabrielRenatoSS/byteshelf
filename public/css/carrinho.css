@@ -1,5 +1,5 @@
 :root {
-    --cart-blue: #1138f5;
+    --cart-blue: var(--brand-blue);
     --cart-blue-soft: #edf0ff;
     --cart-text: #050505;
 }

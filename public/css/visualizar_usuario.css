@@ -1,5 +1,5 @@
 :root {
-    --view-blue: #0026ff;
+    --view-blue: var(--brand-blue);
     --view-blue-soft: #e9edff;
     --view-text: #050505;
     --view-border: #dddddd;
@@ -110,10 +110,10 @@ body {
     min-width: 206px;
     min-height: 41px;
     padding: 9px 16px;
-    border: 1px solid #9da4ff;
+    border: 1px solid var(--brand-blue);
     border-radius: 4px;
     color: #ffffff;
-    background: #6d7cff;
+    background: var(--brand-blue);
     font: inherit;
     font-size: 14px;
     font-weight: 500;
@@ -121,7 +121,7 @@ body {
 }
 
 .view-tab.is-active {
-    border-color: #6e78c9;
+    border-color: var(--brand-blue);
     background: var(--view-blue);
 }
 

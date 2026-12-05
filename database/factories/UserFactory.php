@@ -37,6 +37,8 @@ class UserFactory extends Factory
             'matricula' => fake()->numerify('######'),
             'tipo'      => 0,
             'bloqueio'  => 0,
+            'aceitou_regulamento' => true,
+            'regulamento_aceito_em' => now(),
             'dt_nasc'   => fake()->date(),
         ];
     }

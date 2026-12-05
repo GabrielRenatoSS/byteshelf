@@ -78,7 +78,7 @@ header{
 
 .senha-line a{
     font-size:12px;
-    color:#2042ff;
+    color:var(--brand-blue);
     text-decoration:none;
 }
 
@@ -92,7 +92,7 @@ button{
     padding:14px;
     border:none;
     border-radius:12px;
-    background:linear-gradient(90deg,#2a4bff,#1f3de8);
+    background:var(--brand-blue);
     color:white;
     font-weight: bold; 
     font-size:20px;

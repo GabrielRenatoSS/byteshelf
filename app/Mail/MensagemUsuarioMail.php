@@ -15,7 +15,7 @@ class MensagemUsuarioMail extends Mailable
     public string $assunto;
     public string $mensagem;
 
-    public function __construct(string $assunto, string $mensagem)
+    public function __construct(string $assunto, string $mensagem, public ?string $link = null)
     {
         $this->assunto = $assunto;
         $this->mensagem = $mensagem;
@@ -34,6 +34,7 @@ class MensagemUsuarioMail extends Mailable
             view: 'emails.mensagem_usuario',
             with: [
                 'mensagem' => $this->mensagem,
+                'link' => $this->link,
             ],
         );
     }

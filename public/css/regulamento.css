@@ -1,5 +1,5 @@
 :root {
-    --regulation-blue: #0026ff;
+    --regulation-blue: var(--brand-blue);
 }
 
 .regulation-content {
@@ -32,10 +32,10 @@
     min-width: 202px;
     min-height: 57px;
     padding: 11px 20px;
-    border: 1px solid #263bc9;
+    border: 1px solid var(--brand-blue);
     border-radius: 9px;
     color: #ffffff;
-    background: #324dff;
+    background: var(--brand-blue-hover);
     font: inherit;
     font-size: 22px;
     font-weight: 500;

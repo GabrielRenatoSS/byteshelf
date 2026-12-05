@@ -2,381 +2,346 @@
 
 namespace App\Http\Controllers;
 
-use Illuminate\Http\Request;
+use App\Models\Componente;
 use App\Models\Pedido;
-use App\Models\PedidoComponente;
+use App\Models\User;
+use App\Services\Carrinho;
+use App\Services\Notificacoes;
+use Carbon\Carbon;
+use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 class PedidoController extends Controller
 {
-    public function finalizarPedido(Request $request)
+    public function finalizarPedido(Request $request, Carrinho $cart)
     {
-        $user = Auth::user();
-
-        if ($user->tipo == 0) {
-            $request->validate([
-                'dt_retirada'     => ['required', 'date'],
-                'dt_solic_entrega' => ['required', 'date'],
-                'motivo'          => ['required', 'string'],
-            ]);
+        $user = $request->user();
+        $dados = $request->validate([
+            'dt_retirada' => ['nullable', 'date', 'after_or_equal:today'],
+            'dt_solic_entrega' => ['nullable', 'date', 'after_or_equal:dt_retirada'],
+            'motivo' => ['nullable', 'string', 'max:300'],
+        ]);
+        if ((int) $user->tipo === 0) {
+            $request->validate(['dt_retirada' => 'required|date|after_or_equal:today', 'dt_solic_entrega' => 'required|date|after_or_equal:dt_retirada', 'motivo' => 'required|string|max:300']);
         }
-
-        $carrinho = json_decode($request->cookie('carrinho'), true) ?? [];
-
-        if (empty($carrinho)) {
-            return back()->withErrors(['carrinho' => 'O carrinho está vazio.']);
+        $itens = $cart->itens($request);
+        if (! $itens) {
+            throw ValidationException::withMessages(['carrinho' => 'O carrinho está vazio.']);
         }
-
-        $pedidosAtivos = Pedido::where('id_usuario', $user->id)->where('ativo', 1)->count();
-
-        if ($pedidosAtivos >= 3) {
-            return back()->withErrors(['limite' => 'Você já possui 3 pedidos ativos. Aguarde antes de fazer um novo pedido.']);
-        }
-
-        $dadosPedido = [
-            'dt_solicitacao' => now()->toDateString(),
-            'renov'          => 0,
-            'ativo'          => 1,
-            'tipo'           => $user->tipo,
-            'id_usuario'     => $user->id,
-        ];
-
-        if ($user->tipo == 0) {
-            $dadosPedido['dt_retirada']     = $request->dt_retirada;
-            $dadosPedido['dt_solic_entrega'] = $request->dt_solic_entrega;
-            $dadosPedido['motivo']          = $request->motivo;
-            $dadosPedido['status']          = 'Em Análise';
-        } else {
-            $dadosPedido['status'] = 'Pronto para Retirada';
-        }
-
-        $pedido = Pedido::create($dadosPedido);
-
-        foreach ($carrinho as $item) {
-            PedidoComponente::create([
-                'pedido_id'     => $pedido->id,
-                'componente_id' => $item['id'],
-                'quantidade'    => $item['quantidade'],
-            ]);
-        }
-
+        DB::transaction(function () use ($user, $itens, $dados, $cart) {
+            User::whereKey($user->id)->lockForUpdate()->firstOrFail();
+            if (Pedido::where('user_id', $user->id)->where('ativo', 1)->count() >= 3) {
+                throw ValidationException::withMessages(['limite' => 'Você já possui 3 pedidos ativos.']);
+            }
+            $componentes = Componente::whereIn('id', array_keys($itens))->orderBy('id')->lockForUpdate()->get()->keyBy('id');
+            if ($componentes->count() !== count($itens)) {
+                throw ValidationException::withMessages(['carrinho' => 'Um componente foi removido. Atualize o carrinho.']);
+            }
+            foreach ($itens as $item) {
+                $cart->validar($componentes[$item['id']], $item['quantidade']);
+            }
+            $pedido = Pedido::create(array_merge($dados, [
+                'dt_solicitacao' => now()->toDateString(), 'renov' => 0, 'max_renov' => 1,
+                'ativo' => 1, 'tipo' => $user->tipo, 'user_id' => $user->id,
+                'status' => (int) $user->tipo === 1 ? 'Pronto para Retirada' : 'Em Análise',
+                'estoque_reservado' => true,
+            ]));
+            foreach ($itens as $item) {
+                $pedido->componentes()->attach($item['id'], ['quantidade' => $item['quantidade'], 'estragado' => false]);
+                $componentes[$item['id']]->decrement('qt_disponivel', $item['quantidade']);
+            }
+            $notificacoes = app(Notificacoes::class);
+            $notificacoes->pedido($pedido);
+            if ((int) $user->tipo === 0) {
+                $notificacoes->avisarAdministradores(
+                    'NOVO PEDIDO',
+                    $user->name.' enviou o pedido #'.$pedido->id.' para avaliação.',
+                    route('pedidos.status', $pedido, false)
+                );
+            }
+        });
         cookie()->queue(cookie()->forget('carrinho'));
 
-        return redirect()->route('catalogo')->with('success', 'Pedido realizado com sucesso!');
+        return redirect()->route((int) $user->tipo === 1 ? 'reservas' : 'pedidos.index')->with('success', 'Solicitação realizada com sucesso!');
     }
 
     public function index()
     {
-        $user = Auth::user();
-
-        // Se for administrador (tipo 1), vê todos os pedidos ativos do tipo 0
-        if ($user->tipo == 1) {
-            $pedidos = Pedido::with(['componentes' => function ($query) {
-                $query->select('componentes.id', 'componentes.name', 'componentes.foto1');
-            }, 'usuario'])
-            ->where('ativo', 1)
-            ->where('tipo', 0)
-            ->get();
-
-            $pedidos->each(function ($pedido) {
-                $pedido->componentes->transform(function ($componente) {
-                    $componente->foto = $componente->foto1
-                        ? asset(Storage::url($componente->foto1))
-                        : asset('imagens/componente_padrao.png');
-                    return $componente;
-                });
-            });
-
-            return view('pedidos', compact('pedidos'));
+        $query = Pedido::with(['componentes', 'usuario']);
+        if ((int) Auth::user()->tipo === 1) {
+            $query->where('tipo', 0);
+        } else {
+            $query->where('user_id', Auth::id());
         }
+        $pedidos = $this->listar($query);
 
-        // Se for utilizador comum (tipo 0), lista apenas os seus próprios pedidos na view 'meus_pedidos'
-        $pedidos = Pedido::with(['componentes' => function ($query) {
-            $query->select('componentes.id', 'componentes.name', 'componentes.foto1');
-        }])
-        ->where('id_usuario', $user->id)
-        ->where('ativo', 1)
-        ->orderBy('dt_solicitacao', 'desc')
-        ->get();
-
-        $pedidos->each(function ($pedido) {
-            $pedido->componentes->transform(function ($componente) {
-                $componente->foto = $componente->foto1
-                    ? asset(Storage::url($componente->foto1))
-                    : asset('imagens/componente_padrao.png');
-                return $componente;
-            });
-        });
-
-        return view('meus_pedidos', compact('pedidos'));
+        return view((int) Auth::user()->tipo === 1 ? 'pedidos' : 'meus_pedidos', compact('pedidos'));
     }
 
     public function verStatus(Request $request, $id)
     {
-        $pedido = Pedido::with(['componentes' => function ($query) {
-            $query->select('componentes.id', 'componentes.name', 'componentes.foto1');
-        }])->findOrFail($id);
+        $pedido = Pedido::with(['componentes', 'usuario'])->findOrFail($id);
+        abort_unless((int) Auth::user()->tipo === 1 || $pedido->user_id === Auth::id(), 403);
 
-        $pedido->componentes->transform(function ($componente) {
-            $componente->foto = $componente->foto1 ?? 'componentes/foto_padrao.png';
-            return $componente;
-        });
-
-        $temSugestao = $pedido->status === 'Sugestão em aberto';
-        $user = Auth::user();
-
-        // Se o utilizador logado for admin (tipo 1), abre os detalhes de admin: 'pedido_detalhes'
-        if ($user->tipo == 1) {
-            return view('pedido_detalhes', compact('pedido', 'temSugestao'));
-        }
-
-        // Se for o próprio utilizador comum (tipo 0), abre os detalhes dele: 'meu_pedido_detalhes'
-        return view('meu_pedido_detalhes', compact('pedido', 'temSugestao'));
+        return view((int) Auth::user()->tipo === 1 ? 'pedido_detalhes' : 'meu_pedido_detalhes', compact('pedido'));
     }
 
     public function aprovar($id)
     {
-        $pedido = Pedido::findOrFail($id);
-        $pedido->update(['status' => 'Em Separação']);
-
-        return back()->with('success', 'Pedido aprovado.');
+        return $this->transicao($id, ['Em Análise'], 'Em Separação');
     }
 
     public function reprovar(Request $request, $id)
     {
-        $request->validate([
-            'justificativa' => ['nullable', 'string'],
-        ]);
+        $dados = $request->validate(['justificativa' => 'required|string|max:400']);
 
-        $pedido = Pedido::findOrFail($id);
-        $pedido->update([
-            'status'        => 'Negado',
-            'justificativa' => $request->justificativa,
-            'dt_avaliacao'  => now()->toDateString(),
-            'id_avaliador'  => Auth::id(),
-        ]);
-
-        return back();
+        return $this->encerrar($id, 'Negado', false, $dados['justificativa']);
     }
 
     public function sugerir(Request $request, $id)
     {
-        $request->validate([
-            'componentes'              => ['required', 'array'],
-            'componentes.*.id'         => ['required', 'integer', 'exists:pedido_componentes,componente_id'],
-            'componentes.*.quantidade' => ['required', 'integer', 'min:1'],
-        ]);
+        $dados = $request->validate(['justificativa' => 'required|string|max:400', 'componentes' => 'required|array|min:1', 'componentes.*.id' => 'required|integer|distinct', 'componentes.*.quantidade' => 'required|integer|min:1']);
+        DB::transaction(function () use ($id, $dados) {
+            $pedido = Pedido::lockForUpdate()->findOrFail($id);
+            $this->validarEstado($pedido, ['Em Análise', 'Sugestão em aberto']);
+            if (! $pedido->estoque_reservado) {
+                throw ValidationException::withMessages(['estoque' => 'Confira o estoque deste pedido antes de sugerir alterações.']);
+            }
+            $originais = $pedido->componentes()->orderBy('componentes.id')->lockForUpdate()->get()->keyBy('id');
+            $novos = collect($dados['componentes'])->keyBy('id');
+            foreach ($novos as $item) {
+                if (! isset($originais[$item['id']])) {
+                    throw ValidationException::withMessages(['componentes' => 'Sugira quantidades apenas para os componentes deste pedido.']);
+                }
+                $componente = $originais[$item['id']];
+                if ($item['quantidade'] > $componente->pivot->quantidade + $componente->qt_disponivel) {
+                    throw ValidationException::withMessages(['componentes' => 'Quantidade sugerida acima do estoque disponível de '.$componente->name.'.']);
+                }
+            }
+            $pedido->componentes_sugeridos = $novos->values()->all();
+            $pedido->update(['status' => 'Sugestão em aberto', 'justificativa' => $dados['justificativa'], 'avaliador_id' => Auth::id(), 'dt_avaliacao' => today()]);
+            app(Notificacoes::class)->pedido($pedido, Auth::user());
+        });
 
-        $pedido = Pedido::findOrFail($id);
-
-        $idsOriginais = PedidoComponente::where('pedido_id', $pedido->id)
-            ->pluck('componente_id')
-            ->toArray();
-
-        $idsEnviados = array_column($request->componentes, 'id');
-
-        PedidoComponente::where('pedido_id', $pedido->id)
-            ->whereNotIn('componente_id', $idsEnviados)
-            ->delete();
-
-        foreach ($request->componentes as $item) {
-            PedidoComponente::where('pedido_id', $pedido->id)
-                ->where('componente_id', $item['id'])
-                ->update(['quantidade' => $item['quantidade']]);
-        }
-
-        return back();
+        return back()->with('success', 'Sugestão enviada.');
     }
 
     public function aceitarSugestao($id)
     {
-        $pedido = Pedido::where('id', $id)
-            ->where('id_usuario', Auth::id())
-            ->where('status', 'Sugestão em aberto')
-            ->firstOrFail();
+        DB::transaction(function () use ($id) {
+            $pedido = Pedido::lockForUpdate()->findOrFail($id);
+            abort_unless($pedido->user_id === Auth::id(), 403);
+            $this->validarEstado($pedido, ['Sugestão em aberto']);
+            // Sugestões anteriores a esta atualização já alteravam os itens ao serem enviadas.
+            if ($pedido->componentes_sugeridos !== null) {
+                if (! $pedido->estoque_reservado) {
+                    throw ValidationException::withMessages(['estoque' => 'O estoque deste pedido precisa ser conferido.']);
+                }
+                $originais = $pedido->componentes()->orderBy('componentes.id')->lockForUpdate()->get()->keyBy('id');
+                $novos = collect($pedido->componentes_sugeridos)->keyBy('id');
+                foreach ($novos as $item) {
+                    $componente = $originais->get($item['id']);
+                    if (! $componente || $item['quantidade'] > $componente->pivot->quantidade + $componente->qt_disponivel) {
+                        throw ValidationException::withMessages(['componentes' => 'O estoque mudou. Solicite uma nova sugestão ao administrador.']);
+                    }
+                }
+                foreach ($originais as $componente) {
+                    $novaQuantidade = $novos[$componente->id]['quantidade'] ?? 0;
+                    $componente->increment('qt_disponivel', $componente->pivot->quantidade - $novaQuantidade);
+                }
+                $pedido->componentes()->sync($novos->mapWithKeys(fn ($item) => [$item['id'] => ['quantidade' => $item['quantidade'], 'estragado' => false]])->all());
+                $pedido->componentes_sugeridos = null;
+            }
+            $pedido->status = 'Em Separação';
+            $pedido->save();
+            app(Notificacoes::class)->pedido($pedido);
+        });
 
-        $pedido->update(['status' => 'Em Separação']);
-
-        return back();
+        return back()->with('success', 'Sugestão aceita. Quantidades atualizadas.');
     }
 
     public function recusarSugestao($id)
     {
-        $pedido = Pedido::where('id', $id)
-            ->where('id_usuario', Auth::id())
-            ->where('status', 'Sugestão em aberto')
-            ->firstOrFail();
-
-        $pedido->update([
-            'status' => 'Cancelado',
-            'ativo'  => 0,
-        ]);
-
-        return back()->with('success', 'Sugestão recusada. Pedido cancelado.');
+        return $this->encerrar($id, 'Cancelado', false, null, true, ['Sugestão em aberto']);
     }
 
     public function cancelar($id)
     {
-        $pedido = Pedido::where('id', $id)
-            ->where('id_usuario', Auth::id())
-            ->firstOrFail();
-
-        $statusBloqueados = ['Pronto para Retirada', 'Em Separação', 'Retirado'];
-
-        if (in_array($pedido->status, $statusBloqueados)) {
-            return back()->withErrors(['cancelar' => 'Não é possível cancelar um pedido com status "' . $pedido->status . '".']);
-        }
-
-        $pedido->update([
-            'status' => 'Cancelado',
-            'ativo'  => 0,
-        ]);
-
-        return back();
+        return $this->encerrar($id, 'Cancelado', false, null, true, ['Em Análise', 'Sugestão em aberto']);
     }
 
     public function historico()
     {
-        $pedidos = Pedido::with(['componentes' => function ($query) {
-            $query->select('componentes.id', 'componentes.name', 'componentes.foto1');
-        }])
-        ->where('id_usuario', Auth::id())
-        ->where('ativo', 0)
-        ->orderBy('dt_solicitacao', 'desc')
-        ->get();
+        $pedidos = $this->listar(Pedido::with(['componentes', 'usuario'])->where('user_id', Auth::id())->where('ativo', 0));
 
-        $pedidos->each(function ($pedido) {
-            $pedido->componentes->transform(function ($componente) {
-                $componente->foto = $componente->foto1 ?? 'componentes/foto_padrao.png';
-                return $componente;
-            });
-        });
-
-        return view('pedidos.historico', compact('pedidos'));
+        return view('meus_pedidos', compact('pedidos'));
     }
 
     public function devolver(Request $request, $id)
     {
-        $pedido = Pedido::where('id', $id)
-            ->where('id_usuario', Auth::id())
-            ->firstOrFail();
+        $request->validate(['estragado' => 'sometimes|array', 'estragado.*' => 'in:1', 'observacao_devolucao' => 'nullable|string|max:400']);
 
-        $estragados = $request->input('estragado', []);
-
-        $componentes = PedidoComponente::with('componente')
-            ->where('pedido_id', $pedido->id)
-            ->get();
-
-        foreach ($componentes as $item) {
-            $marcadoEstragado = isset($estragados[$item->componente_id]);
-
-            $item->update(['estragado' => $marcadoEstragado]);
-
-            if ($marcadoEstragado) {
-                $item->componente->increment('qt_estragada', $item->quantidade);
-            } else {
-                $item->componente->increment('qt_disponivel', $item->quantidade);
-            }
-        }
-
-        $pedido->update([
-            'status' => 'Devolvido',
-            'ativo'  => 0,
-        ]);
-
-        return back()->with('success', 'Pedido devolvido com sucesso.');
+        return $this->encerrar($id, 'Devolvido', true);
     }
 
     public function devolvidos()
     {
-        $pedidos = Pedido::with(['usuario', 'componentes' => function ($query) {
-            $query->select('componentes.id', 'componentes.name', 'componentes.foto1');
-        }])
-        ->where('status', 'Devolvido')
-        ->orderBy('dt_solicitacao', 'desc')
-        ->get();
+        $pedidos = $this->listar(Pedido::with(['componentes', 'usuario'])->where('status', 'Devolvido'));
 
-        return view('pedidos.devolvidos', compact('pedidos'));
+        return view('pedidos', compact('pedidos'));
     }
 
     public function detalheDevolvido($id)
     {
-        $pedido = Pedido::with(['usuario', 'componentes' => function ($query) {
-            $query->select('componentes.id', 'componentes.name', 'componentes.foto1');
-        }])->findOrFail($id);
+        $pedido = Pedido::with(['componentes', 'usuario'])->where('status', 'Devolvido')->findOrFail($id);
 
-        $pedido->componentes->transform(function ($componente) {
-            $componente->foto = $componente->foto1 ?? 'componentes/foto_padrao.png';
-            return $componente;
-        });
+        return view('pedido_detalhes', compact('pedido'));
+    }
 
-        return view('pedidos.detalhe_devolvido', compact('pedido'));
+    public function refazer(Request $request, Carrinho $cart, $id)
+    {
+        $pedido = Pedido::with('componentes')->where('user_id', Auth::id())->findOrFail($id);
+        abort_if($pedido->ativo, 422);
+        $itens = [];
+        foreach ($pedido->componentes as $componente) {
+            $cart->validar($componente, $componente->pivot->quantidade);
+            $itens[$componente->id] = ['id' => $componente->id, 'quantidade' => $componente->pivot->quantidade];
+        }
+        if (! $itens) {
+            throw ValidationException::withMessages(['carrinho' => 'Este pedido não possui componentes disponíveis.']);
+        }
+        $cart->salvar($itens);
+
+        return redirect()->route('carrinho')->with('success', 'Itens copiados para o carrinho. Confira as datas antes de solicitar.');
     }
 
     public function renovar($id)
     {
-        $pedido = Pedido::where('id', $id)
-            ->where('id_usuario', Auth::id())
-            ->firstOrFail();
+        DB::transaction(function () use ($id) {
+            $pedido = Pedido::where('user_id', Auth::id())->lockForUpdate()->findOrFail($id);
+            if (! $pedido->ativo || $pedido->status !== 'Retirado' || ! $pedido->dt_entrega || $pedido->renov >= ($pedido->max_renov ?? 1)) {
+                throw ValidationException::withMessages(['renovar' => 'Não é possível renovar este pedido.']);
+            }
+            $pedido->update(['renov' => $pedido->renov + 1, 'dt_entrega' => Carbon::parse($pedido->dt_entrega)->addDays(7)]);
+            app(Notificacoes::class)->pedido($pedido, null, true);
+        });
 
-        if ($pedido->renov >= $pedido->max_renov) {
-            return back()->withErrors(['renovar' => 'Limite de renovações atingido.']);
-        }
-
-        $pedido->update([
-            'renov'      => $pedido->renov + 1,
-            'dt_entrega' => \Carbon\Carbon::parse($pedido->dt_entrega)->addDays(7),
-        ]);
-
-        return back();
+        return back()->with('success', 'Prazo renovado.');
     }
 
     public function reservas()
     {
-        $reservas = Pedido::with(['componentes' => function ($query) {
-            $query->select('componentes.id', 'componentes.name', 'componentes.foto1');
-        }, 'usuario'])
-        ->where('id_usuario', Auth::id())
-        ->where('tipo', 1)
-        ->where('ativo', 1)
-        ->orderBy('dt_solicitacao', 'desc')
-        ->get();
-
-        $reservas->each(function ($pedido) {
-            $pedido->componentes->transform(function ($componente) {
-                $componente->foto = $componente->foto1
-                    ? asset(\Illuminate\Support\Facades\Storage::url($componente->foto1))
-                    : asset('imagens/componente_padrao.png');
-                return $componente;
-            });
-        });
+        $reservas = $this->listar(Pedido::with(['componentes', 'usuario'])->where('user_id', Auth::id())->where('tipo', 1));
 
         return view('reservas', compact('reservas'));
     }
 
     public function devolverReserva(Request $request, $id)
     {
-        $pedido = Pedido::where('id', $id)
-            ->where('id_usuario', Auth::id())
-            ->where('tipo', 1)
-            ->where('ativo', 1)
-            ->firstOrFail();
+        $pedido = Pedido::findOrFail($id);
+        abort_unless($pedido->user_id === Auth::id() && (int) $pedido->tipo === 1, 403);
 
-        $componentes = PedidoComponente::with('componente')
-            ->where('pedido_id', $pedido->id)
-            ->get();
+        return $this->encerrar($id, 'Devolvido', true, null, true, ['Pronto para Retirada', 'Retirado']);
+    }
 
-        foreach ($componentes as $item) {
-            if ($item->componente) {
-                $item->componente->increment('qt_disponivel', $item->quantidade);
+    public function pronto($id)
+    {
+        return $this->transicao($id, ['Em Separação'], 'Pronto para Retirada');
+    }
+
+    public function retirar($id)
+    {
+        return $this->transicao($id, ['Pronto para Retirada'], 'Retirado');
+    }
+
+    public function conferirEstoque(Request $request, $id)
+    {
+        $dados = $request->validate(['ja_descontado' => 'required|boolean']);
+        DB::transaction(function () use ($id, $dados) {
+            $pedido = Pedido::lockForUpdate()->findOrFail($id);
+            if (! $pedido->ativo || $pedido->estoque_reservado) {
+                throw ValidationException::withMessages(['estoque' => 'Este pedido não precisa de conferência.']);
             }
+            $componentes = $pedido->componentes()->orderBy('componentes.id')->lockForUpdate()->get();
+            if ($componentes->isEmpty()) {
+                throw ValidationException::withMessages(['estoque' => 'Este pedido não possui componentes para conferir.']);
+            }
+            foreach ($componentes as $componente) {
+                $qtd = $componente->pivot->quantidade;
+                $outros = $componente->pedidos()->where('ativo', 1)->where('estoque_reservado', 1)->sum('pedido_componentes.quantidade');
+                if ($qtd < 1 || (! $dados['ja_descontado'] && $qtd > $componente->qt_disponivel) || ($dados['ja_descontado'] && $componente->qt_disponivel + $componente->qt_estragada + $outros + $qtd > $componente->qt_total)) {
+                    throw ValidationException::withMessages(['estoque' => 'Confira as quantidades de '.$componente->name.' antes de confirmar.']);
+                }
+            }
+            if (! $dados['ja_descontado']) {
+                foreach ($componentes as $componente) {
+                    $componente->decrement('qt_disponivel', $componente->pivot->quantidade);
+                }
+            }
+            $pedido->update(['estoque_reservado' => true, 'estoque_conferido_por' => Auth::id(), 'estoque_conferido_em' => now()]);
+        });
+
+        return back()->with('success', 'Conferência registrada. O pedido pode seguir o fluxo normal.');
+    }
+
+    private function listar($query)
+    {
+        return $query->when(request('filtro') === 'active', fn ($q) => $q->where('ativo', 1))->when(request('filtro') === 'returned', fn ($q) => $q->where('status', 'Devolvido'))->when(request('filtro') === 'denied', fn ($q) => $q->where('status', 'Negado'))->when(request('status'), fn ($q, $status) => $q->where('status', $status))
+            ->when(request('ordem') === 'name', fn ($q) => $q->orderBy(User::select('name')->whereColumn('users.id', 'pedidos.user_id')))
+            ->orderBy('dt_solicitacao', request('ordem') === 'oldest' ? 'asc' : 'desc')
+            ->orderBy('id', request('ordem') === 'oldest' ? 'asc' : 'desc')->paginate(12)->withQueryString();
+    }
+
+    private function validarEstado(Pedido $pedido, array $permitidos): void
+    {
+        if (! $pedido->ativo || ! in_array($pedido->status, $permitidos)) {
+            throw ValidationException::withMessages(['pedido' => 'Esta ação não é permitida no status atual do pedido. Atualize a página.']);
         }
+    }
 
-        $pedido->update([
-            'status' => 'Devolvido',
-            'ativo'  => 0,
-        ]);
+    private function transicao($id, array $origens, string $destino, bool $proprio = false)
+    {
+        DB::transaction(function () use ($id, $origens, $destino, $proprio) {
+            $pedido = Pedido::lockForUpdate()->findOrFail($id);
+            abort_unless($proprio ? $pedido->user_id === Auth::id() : (int) Auth::user()->tipo === 1, 403);
+            $this->validarEstado($pedido, $origens);
+            $dados = ['status' => $destino];
+            if (! $proprio) {
+                $dados += ['avaliador_id' => Auth::id(), 'dt_avaliacao' => today()];
+            }
+            if ($destino === 'Retirado') {
+                $dados['dt_entrega'] = $pedido->dt_solic_entrega ?? today()->addDays(7);
+            }
+            $pedido->update($dados);
+            app(Notificacoes::class)->pedido($pedido, Auth::user());
+        });
 
-        return back();
+        return back()->with('success', 'Status atualizado.');
+    }
+
+    private function encerrar($id, string $status, bool $devolucao, ?string $justificativa = null, bool $proprio = false, ?array $origens = null)
+    {
+        DB::transaction(function () use ($id, $status, $devolucao, $justificativa, $proprio, $origens) {
+            $pedido = Pedido::lockForUpdate()->findOrFail($id);
+            abort_unless($proprio ? $pedido->user_id === Auth::id() : (int) Auth::user()->tipo === 1, 403);
+            $permitidos = $origens ?? ($devolucao ? ['Retirado'] : ['Em Análise', 'Sugestão em aberto']);
+            $this->validarEstado($pedido, $permitidos);
+            $componentes = $pedido->componentes()->orderBy('componentes.id')->lockForUpdate()->get();
+            // Old records were not consistently deducted: never invent stock for them.
+            if (! $pedido->estoque_reservado) {
+                throw ValidationException::withMessages(['estoque' => 'Pedido anterior à correção: confira o estoque antes de encerrar.']);
+            }
+            foreach ($componentes as $componente) {
+                $estragado = $devolucao && request()->boolean('estragado.'.$componente->id);
+                $componente->increment($estragado ? 'qt_estragada' : 'qt_disponivel', $componente->pivot->quantidade);
+                $pedido->componentes()->updateExistingPivot($componente->id, ['estragado' => $estragado]);
+            }
+            $pedido->update(['status' => $status, 'ativo' => false, 'estoque_reservado' => false, 'justificativa' => $justificativa ?? $pedido->justificativa, 'observacao_devolucao' => $devolucao ? request('observacao_devolucao') : $pedido->observacao_devolucao]);
+            app(Notificacoes::class)->pedido($pedido, Auth::user());
+        });
+
+        return back()->with('success', 'Pedido atualizado com sucesso.');
     }
 }

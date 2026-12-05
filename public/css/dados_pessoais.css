@@ -1,5 +1,5 @@
 :root {
-    --personal-blue: #0026ff;
+    --personal-blue: var(--brand-blue);
     --personal-border: #dedede;
 }
 
@@ -138,7 +138,7 @@
     min-height: 60px;
     margin: 47px 0 0 14px;
     padding: 12px 22px;
-    border: 1px solid #263bc9;
+    border: 1px solid var(--brand-blue);
     border-radius: 9px;
     color: #ffffff;
     background: var(--personal-blue);

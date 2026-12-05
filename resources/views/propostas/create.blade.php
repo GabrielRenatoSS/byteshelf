@@ -1,0 +1,3 @@
+@extends('layouts.app')
+@push('styles')<link rel="stylesheet" href="{{ asset('css/perfil.css') }}">@endpush
+@section('content')<x-navbar /><div class="container"><x-sidebar /><main class="content"><h1>Propor doação</h1><form class="backend-form" method="POST" enctype="multipart/form-data" action="{{ route('propostas.store') }}">@csrf<label>Descrição<textarea name="descricao" required>{{ old('descricao') }}</textarea></label><label>Data de entrega<input name="dt_entrega" type="date" value="{{ old('dt_entrega') }}" required></label><label>Foto<input name="foto" type="file" accept="image/*"></label><button>Enviar proposta</button></form></main></div>@endsection
