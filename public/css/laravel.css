@@ -720,3 +720,53 @@ main.reservation-cart h1 {
 html:not(.catalog-drawer-enabled) .catalog-page-container .content-header .account-menu-shortcut {
     display: none;
 }
+
+/* =====================================================
+   POSICIONAMENTO DO BOTÃO EDITAR CATEGORIAS NO MOBILE
+   ===================================================== */
+
+@media (max-width: 920px) {
+
+    #catalog-menu-drawer {
+        position: fixed;
+    }
+
+    #catalog-menu-drawer #catalog-categories {
+        position: static;
+        padding-top: 52px;
+    }
+
+    /* Mantém o espaço do título, mas posiciona o lápis
+       na mesma linha do cabeçalho do menu. */
+    #catalog-menu-drawer .sidebar-category-title {
+        position: absolute;
+        top: 16px;
+        right: 72px;
+        width: 44px;
+        height: 44px;
+        margin: 0;
+        padding: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        z-index: 5;
+    }
+
+    #catalog-menu-drawer .sidebar-category-title h2 {
+        display: none;
+    }
+
+    #catalog-menu-drawer .edit-categories-button {
+        display: grid;
+        place-items: center;
+        width: 44px;
+        height: 44px;
+        margin: 0;
+        padding: 0;
+        color: white;
+        background: transparent;
+        border: none;
+        font-size: 19px;
+        cursor: pointer;
+    }
+}
