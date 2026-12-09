@@ -1511,3 +1511,11 @@ body {
         height: 170px;
     }
 }
+
+/* Correção do filtro ativo em telas pequenas:
+   remove a margem negativa que pode sobrepor a pesquisa. */
+@media (max-width: 700px) {
+    .active-filter-bar {
+        margin: 0 0 16px;
+    }
+}
