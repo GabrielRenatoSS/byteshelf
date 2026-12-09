@@ -2,6 +2,7 @@
 
 namespace App\Http\Controllers;
 
+use App\Models\User;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 
@@ -33,6 +34,10 @@ class RegulamentoController extends Controller
         }
         $dados = $request->validate(['conteudo' => 'required|string|max:20000']);
         DB::table('regulamentos')->insert($dados + ['created_at' => now(), 'updated_at' => now()]);
+        User::where('tipo', 0)->update([
+            'aceitou_regulamento' => false,
+            'regulamento_aceito_em' => null,
+        ]);
 
         return redirect()->route('regulamento.show')->with('success', 'Regulamento atualizado.');
     }

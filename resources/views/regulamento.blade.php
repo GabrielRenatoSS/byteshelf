@@ -24,7 +24,7 @@
                 </button>
             </div>
 
-            <section class="regulation-card" id="regulation-card" aria-live="polite"><form id="regulation-form" method="POST" action="{{ route('admin.regulamento.update') }}">@csrf @method('PUT')<ol class="regulation-list">@foreach(preg_split('/\n\s*\n/',old('conteudo',$conteudo)) as $regra)<li>@if($editing)<textarea name="regras[]" aria-label="Regra {{ $loop->iteration }}" required>{{ $regra }}</textarea>@else{{ $regra }}@endif</li>@endforeach</ol></form></section>@if(!auth()->user()->aceitou_regulamento)<form method="POST" action="{{ route('regulamento.aceitar') }}">@csrf<button class="edit-regulation-button" type="submit">ACEITAR REGULAMENTO</button></form>@endif
+            <section class="regulation-card" id="regulation-card" aria-live="polite"><form id="regulation-form" method="POST" action="{{ route('admin.regulamento.update') }}">@csrf @method('PUT')@if($editing)<textarea class="regulation-editor" name="conteudo" aria-label="Conteúdo do regulamento" required>{{ old('conteudo', $conteudo) }}</textarea>@else<ol class="regulation-list">@foreach(preg_split('/\n\s*\n/',old('conteudo',$conteudo)) as $regra)<li>{{ $regra }}</li>@endforeach</ol>@endif</form></section>
         </main>
     </div>
 

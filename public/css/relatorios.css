@@ -25,7 +25,17 @@
     background: white;
 }
 
-.report-dates > i { color: var(--brand-blue); }
+.report-dates label {
+    position: relative;
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+}
+
+.report-dates label i {
+    color: var(--brand-blue);
+    pointer-events: none;
+}
 
 .report-dates input {
     padding: 4px;
@@ -34,6 +44,15 @@
     color: #171717;
     font: inherit;
     font-size: .95rem;
+}
+
+.report-dates input::-webkit-calendar-picker-indicator {
+    position: absolute;
+    right: 0;
+    width: 24px;
+    height: 100%;
+    opacity: 0;
+    cursor: pointer;
 }
 
 .report-form > button {

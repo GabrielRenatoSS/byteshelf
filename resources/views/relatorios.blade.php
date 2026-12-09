@@ -23,15 +23,16 @@
         <legend class="sr-only">Período do relatório</legend>
         <p>Insira o período que deseja gerar o relatório:</p>
         <div class="report-dates">
-            <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
             <label>
                 <span class="sr-only">Data inicial</span>
                 <input type="date" name="inicio" value="{{ old('inicio', request('inicio')) }}" required>
+                <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
             </label>
             <span aria-hidden="true">–</span>
             <label>
                 <span class="sr-only">Data final</span>
                 <input type="date" name="fim" value="{{ old('fim', request('fim')) }}" required>
+                <i class="fa-solid fa-calendar-days" aria-hidden="true"></i>
             </label>
         </div>
     </fieldset>

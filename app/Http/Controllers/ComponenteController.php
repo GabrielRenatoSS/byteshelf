@@ -129,7 +129,7 @@ class ComponenteController extends Controller
             $locked->update($this->armazenarFotos($request, $data, $locked));
         });
 
-        return redirect()->route('catalogo')->with('success', 'Componente atualizado com sucesso.');
+        return redirect()->route('catalogo', str_contains((string) url()->previous(), 'estragados=1') ? ['estragados' => 1] : [])->with('success', 'Componente atualizado com sucesso.');
     }
 
     /**

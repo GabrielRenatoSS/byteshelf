@@ -22,8 +22,8 @@ document.addEventListener('submit',event=>{
   const description=document.getElementById(editing?'descricaoEdicao':'descricao');if(!description.value.trim())description.value='Nenhuma descrição informada.';
   const damaged=document.getElementById(editing?'danificadoEdicao':'danificado').checked, old=JSON.parse(form.dataset.original || '{}');
   let available=quantity, broken=0, total=quantity;
-  if(!editing){broken=damaged?quantity:0;available=damaged?0:quantity;}
-  else {broken=Number(old.estragada)||0;const wasDamaged=broken>0;const held=Math.max(0,Number(old.total)-Number(old.estoque)-broken);if(damaged&&!wasDamaged){broken+=quantity;available=0;}else if(!damaged&&wasDamaged){available+=broken;broken=0;}total=held+available+broken;}
+  if(!editing){broken=damaged?Math.max(1,quantity):0;available=damaged?0:quantity;total=available+broken;}
+  else {broken=Number(old.estragada)||0;const wasDamaged=broken>0;const held=Math.max(0,Number(old.total)-Number(old.estoque)-broken);if(damaged&&!wasDamaged){broken+=Math.max(1,quantity);available=0;}else if(!damaged&&wasDamaged){available+=broken;broken=0;}total=held+available+broken;}
   for(const [key,value] of Object.entries({name,qt_total:total,qt_disponivel:available,qt_estragada:broken}))form.elements.namedItem(key).value=value;
  }
  if(!form.dataset.confirm || form.dataset.confirmed==='true')return;
@@ -52,7 +52,9 @@ window.abrirCadastro=()=>openUI('modalCadastro');window.fecharCadastro=()=>close
 for(const [name,id,change] of [['aumentarQuantidade','quantidade',1],['diminuirQuantidade','quantidade',-1],['aumentarQuantidadeEdicao','quantidadeEdicao',1],['diminuirQuantidadeEdicao','quantidadeEdicao',-1]])window[name]=()=>{const input=document.getElementById(id);input.value=Math.max(0,(Number(input.value)||0)+change);};
 window.alternarDescricao=()=>{const panel=document.querySelector('#modalProduto .descricao-cadastro');panel.classList.toggle('aberta');const icon=document.getElementById('iconeDescricao');if(icon)icon.className=panel.classList.contains('aberta')?'fa-solid fa-minus':'fa-solid fa-plus';};
 document.querySelector('[data-close-product]')?.addEventListener('click',()=>closeUI('modalProduto'));
-window.filtrarDanificados=()=>{const q=new URLSearchParams(location.search);q.has('estragados')?q.delete('estragados'):q.set('estragados','1');location.href=url('catalogo')+'?'+q;};
+window.filtrarDanificados=(ativar=true)=>{const q=new URLSearchParams(location.search);q.delete('page');ativar?q.set('estragados','1'):q.delete('estragados');location.href=url('catalogo')+(q.size?'?'+q:'');};
+const filtroWrap=document.getElementById('filtroWrap'),filtroBtn=document.getElementById('filtroDanificados');
+if(filtroWrap&&filtroBtn){filtroBtn.addEventListener('click',e=>{e.stopPropagation();const open=filtroWrap.classList.toggle('is-open');filtroBtn.setAttribute('aria-expanded',String(open));});document.addEventListener('click',e=>{if(!filtroWrap.contains(e.target)){filtroWrap.classList.remove('is-open');filtroBtn.setAttribute('aria-expanded','false');}});}
 function renderProductPhotos(product){
  const image=document.getElementById('modalImagem');
  let gallery=document.getElementById('product-photo-gallery');

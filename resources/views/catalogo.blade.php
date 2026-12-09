@@ -62,15 +62,30 @@
 
             <form class="pesquisa" method="GET" action="{{ route('catalogo') }}"><input type="search" id="campoPesquisa" name="pesquisa" value="{{ request('pesquisa') }}" placeholder="Procure aqui seu componente..." aria-label="Pesquisar componente"><input type="hidden" name="categoria" value="{{ request('categoria') }}"><button class="search-icon" type="submit" aria-label="Pesquisar"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></button></form>
 
-            <button
-                class="filtro-btn"
-                id="filtroDanificados"
-                onclick="filtrarDanificados()"
-                title="Mostrar componentes danificados">
+            <div class="filtro-wrap" id="filtroWrap">
+                <button
+                    type="button"
+                    class="filtro-btn {{ request()->boolean('estragados') ? 'ativo' : '' }}"
+                    id="filtroDanificados"
+                    aria-haspopup="true"
+                    aria-expanded="false"
+                    aria-controls="filtroMenu"
+                    title="Filtrar componentes">
 
-                <i class="fa-solid fa-filter"></i>
+                    <i class="fa-solid fa-filter" aria-hidden="true"></i>
 
-            </button>
+                </button>
+                <div class="filtro-popover" id="filtroMenu" role="menu">
+                    <p class="filtro-popover-title">Filtrar por:</p>
+                    <button
+                        type="button"
+                        class="filtro-popover-option {{ request()->boolean('estragados') ? 'is-active' : '' }}"
+                        onclick="filtrarDanificados(true)"
+                        aria-pressed="{{ request()->boolean('estragados') ? 'true' : 'false' }}">
+                        Componentes estragados
+                    </button>
+                </div>
+            </div>
 
             <button
                 class="add-btn"
@@ -81,6 +96,15 @@
             </button>
 
         </div>
+
+        @if(request()->boolean('estragados'))
+        <div class="active-filter-bar">
+            <button type="button" class="active-filter-chip" onclick="filtrarDanificados(false)" title="Voltar para todos os componentes">
+                <span>Componentes estragados</span>
+                <i class="fa-solid fa-xmark" aria-hidden="true"></i>
+            </button>
+        </div>
+        @endif
 
 
         <!-- ================= PRODUTOS ================= -->

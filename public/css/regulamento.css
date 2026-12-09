@@ -89,6 +89,20 @@
     outline-color: var(--regulation-blue);
 }
 
+.regulation-editor {
+    width: 100%;
+    min-height: 360px;
+    padding: 0;
+    border: 0;
+    color: #151515;
+    background: transparent;
+    font: inherit;
+    font-size: 16px;
+    line-height: 1.7;
+    resize: vertical;
+    outline: none;
+}
+
 .edit-regulation-button:hover {
     filter: brightness(0.92);
 }

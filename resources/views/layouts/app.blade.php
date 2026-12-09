@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="{{ asset('css/laravel.css') }}">
 </head><body class="@yield('body-class')">
 @yield('content')
-<dialog id="action-confirmation"><form method="dialog"><h2>Confirmar ação</h2><p id="confirmation-text"></p><div class="modal-actions"><button value="cancel">Voltar</button><button value="confirm">Confirmar</button></div></form></dialog>
+<dialog id="action-confirmation"><form method="dialog"><h2>Confirmar ação</h2><p id="confirmation-text"></p><div class="modal-actions"><button value="confirm">CONFIRMAR</button><button value="cancel">VOLTAR</button></div></form></dialog>
 @include('layouts.routes')
 <script src="{{ asset('js/frontend.js') }}" defer></script>
 @stack('scripts')
