@@ -502,6 +502,22 @@
                 id="danificadoEdicao">
 
         </div>
+        <!-- IMAGENS ATUAIS DO COMPONENTE -->
+<div class="imagens-atuais-wrapper">
+    <strong>Imagens atuais</strong>
+
+    <div
+        id="imagensAtuaisEdicao"
+        class="imagens-atuais-edicao">
+    </div>
+
+    <div id="removerFotosEdicao"></div>
+
+    <small>
+        Clique no X para marcar uma imagem para remoção.
+        A alteração será confirmada ao salvar.
+    </small>
+</div>
 
 
         <!-- IMAGENS E DESCRIÇÃO -->
