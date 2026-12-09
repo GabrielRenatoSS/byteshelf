@@ -45,7 +45,6 @@ class UserController extends Controller
             ]);
         }
 
-        // Verifica se já existe usuário com esse google_id ou email
         $user = User::where('google_id', $googleUser->getId())
             ->orWhere('email', $email)
             ->first();
@@ -78,9 +77,6 @@ class UserController extends Controller
         );
     }
 
-    /**
-     * Display a listing of the resource.
-     */
     public function create()
     {
         return view('cadastro');
@@ -96,13 +92,11 @@ class UserController extends Controller
             'matricula' => 'required|string|max:255',
         ]);
 
-        $dominio = strtolower(substr(strrchr($dados['email'], '@'), 1));
+        $dominio = strtolower(
+            substr(strrchr($dados['email'], '@'), 1)
+        );
 
-        if (! in_array($dominio, [
-            'iffarroupilha.edu.br',
-            'aluno.iffar.edu.br',
-            'iffar.edu.br',
-        ], true)) {
+        if (! in_array($dominio, $this->dominiosPermitidos, true)) {
             throw ValidationException::withMessages([
                 'email' => 'Use um e-mail institucional.',
             ]);
@@ -119,9 +113,6 @@ class UserController extends Controller
             ->with('success', 'Usuário cadastrado com sucesso.');
     }
 
-    /**
-     * Display a listing of users.
-     */
     public function index()
     {
         $users = User::when(
@@ -149,7 +140,6 @@ class UserController extends Controller
             ->paginate(10)
             ->withQueryString();
 
-        // Mapeia os dados garantindo o retorno da foto ou da imagem padrão
         $users->getCollection()->transform(function ($user) {
             return [
                 'id' => $user->id,
@@ -172,9 +162,6 @@ class UserController extends Controller
         return view('usuarios', compact('users'));
     }
 
-    /**
-     * Display the specified resource.
-     */
     public function show($id)
     {
         $user = User::findOrFail($id);
@@ -183,8 +170,8 @@ class UserController extends Controller
 
         abort_unless(
             $isOwnProfile
-            || (int) auth()->user()->tipo === 1
-            || (int) $user->tipo === 1,
+            || auth()->user()->isAdmin()
+            || $user->isAdmin(),
             403
         );
 
@@ -198,16 +185,19 @@ class UserController extends Controller
         );
     }
 
-    /**
-     * Show the form for editing the specified resource.
-     */
     public function edit(string $id)
     {
-        if (auth()->id() != $id && (int) auth()->user()->tipo !== 1) {
+        if (auth()->id() != $id && ! auth()->user()->isAdmin()) {
             abort(403, 'Acesso negado');
         }
 
         $user = User::findOrFail($id);
+
+        abort_if(
+            $user->isSuperAdmin() && auth()->id() != $user->id,
+            403,
+            'Não é permitido editar o Administrador Principal.'
+        );
 
         return view('users.profile', [
             'user' => $user,
@@ -216,17 +206,20 @@ class UserController extends Controller
         ]);
     }
 
-    /**
-     * Update the specified resource in storage.
-     */
     public function update(Request $request, string $id)
     {
         abort_unless(
-            auth()->id() == $id || (int) auth()->user()->tipo === 1,
+            auth()->id() == $id || auth()->user()->isAdmin(),
             403
         );
 
         $user = User::findOrFail($id);
+
+        abort_if(
+            $user->isSuperAdmin() && auth()->id() != $user->id,
+            403,
+            'Não é permitido editar o Administrador Principal.'
+        );
 
         $data = $request->validate([
             'name' => 'required|string|max:255',
@@ -257,15 +250,18 @@ class UserController extends Controller
         return redirect()->route('users.show', $user->id);
     }
 
-    /**
-     * Remove the specified resource from storage.
-     */
     public function destroy(Request $request, $id)
     {
         $user = User::findOrFail($id);
         $authUser = auth()->user();
 
-        if ($authUser->id === $user->id || $authUser->tipo === 1) {
+        abort_if(
+            $user->isSuperAdmin(),
+            403,
+            'O Administrador Principal não pode ser excluído.'
+        );
+
+        if ($authUser->id === $user->id || $authUser->isAdmin()) {
             if ($user->pedidos()->where('ativo', 1)->exists()) {
                 return back()->withErrors([
                     'user' => 'Encerre os pedidos ativos antes de excluir este usuário.',
@@ -291,10 +287,18 @@ class UserController extends Controller
 
     public function toggleBlock(Request $request, string $id)
     {
+        abort_unless($request->user()->isAdmin(), 403);
+
         $user = User::findOrFail($id);
 
-        if ($user->tipo == 0) {
-            if ($user->bloqueio == 0) {
+        abort_if(
+            $user->isSuperAdmin(),
+            403,
+            'O Administrador Principal não pode ser bloqueado.'
+        );
+
+        if ((int) $user->tipo === 0) {
+            if (! $user->bloqueio) {
                 $user->bloqueio = 1;
                 $mensagem = 'Usuário bloqueado com sucesso!';
             } else {
@@ -310,6 +314,41 @@ class UserController extends Controller
         return back()->withErrors([
             'erro' => 'Não é possível bloquear este tipo de usuário.',
         ]);
+    }
+
+    public function promoverAdministrador(Request $request, string $id)
+    {
+        abort_unless(
+            $request->user()->isAdmin() && ! $request->user()->bloqueio,
+            403,
+            'Você não possui permissão para promover usuários.'
+        );
+
+        $user = User::findOrFail($id);
+
+        if ($user->isSuperAdmin()) {
+            return back()->withErrors([
+                'user' => 'Esta conta pertence ao Administrador Principal.',
+            ]);
+        }
+
+        if ($user->isAdmin()) {
+            return back()->with('success', 'Este usuário já é administrador.');
+        }
+
+        if ($user->bloqueio) {
+            return back()->withErrors([
+                'user' => 'Desbloqueie o usuário antes de promovê-lo.',
+            ]);
+        }
+
+        abort_unless((int) $user->tipo === 0, 403);
+
+        $user->tipo = 1;
+        $user->save();
+
+        return redirect()->route('users.show', $user->id)
+            ->with('success', 'Usuário promovido a administrador com sucesso!');
     }
 
     public function aceitarRegulamento(Request $request)

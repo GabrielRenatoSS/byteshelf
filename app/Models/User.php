@@ -2,7 +2,6 @@
 
 namespace App\Models;
 
-// use Illuminate\Contracts\Auth\MustVerifyEmail;
 use Database\Factories\UserFactory;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Foundation\Auth\User as Authenticatable;
@@ -13,18 +12,25 @@ class User extends Authenticatable
     /** @use HasFactory<UserFactory> */
     use HasFactory, Notifiable;
 
-    /**
-     * Get the attributes that should be cast.
-     *
-     * @return array<string, string>
-     */
     protected $fillable = [
-        'name', 'email', 'password', 'cpf', 'telefone',
-        'tipo', 'matricula', 'bloqueio', 'dt_nasc', 'foto', 'google_id', 'aceitou_regulamento', 'regulamento_aceito_em',
+        'name',
+        'email',
+        'password',
+        'cpf',
+        'telefone',
+        'tipo',
+        'matricula',
+        'bloqueio',
+        'dt_nasc',
+        'foto',
+        'google_id',
+        'aceitou_regulamento',
+        'regulamento_aceito_em',
     ];
 
     protected $hidden = [
-        'password', 'remember_token',
+        'password',
+        'remember_token',
     ];
 
     protected function casts(): array
@@ -62,5 +68,18 @@ class User extends Authenticatable
     public function precisaAceitarRegulamento(): bool
     {
         return (int) $this->tipo === 0 && ! $this->aceitou_regulamento;
+    }
+
+    public function isAdmin(): bool
+    {
+        return (int) $this->tipo === 1;
+    }
+
+    public function isSuperAdmin(): bool
+    {
+        $principalId = (int) config('byteshelf.super_admin_id', 0);
+
+        return $principalId > 0
+            && (int) $this->id === $principalId;
     }
 }
