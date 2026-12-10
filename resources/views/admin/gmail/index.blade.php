@@ -618,6 +618,11 @@
                 font-size: 10px;
             }
         }
+        /* Ajuste exclusivo da saudação na barra lateral azul */
+        .container .sidebar h2 {
+            text-align: left !important;
+        }
+
     </style>
 @endpush
 
