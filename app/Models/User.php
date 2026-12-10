@@ -39,6 +39,7 @@ class User extends Authenticatable
         return [
             'email_verified_at' => 'datetime',
             'tipo' => 'integer',
+            'is_super_admin' => 'boolean',
             'receber_emails_notificacoes' => 'boolean',
             'bloqueio' => 'boolean',
             'aceitou_regulamento' => 'boolean',
@@ -78,17 +79,15 @@ class User extends Authenticatable
 
     public function isSuperAdmin(): bool
     {
-        $principalId = (int) config('byteshelf.super_admin_id', 0);
-
-        return $principalId > 0
-            && (int) $this->id === $principalId;
+        return (bool) $this->is_super_admin;
     }
+
     /**
- * Conta Gmail individual do administrador.
- */
-public function gmailConnection(): HasOne
-{
-    return $this->hasOne(GmailConnection::class)
-        ->where('purpose', GmailConnection::PURPOSE_ADMIN);
-}
+     * Conta Gmail individual do administrador.
+     */
+    public function gmailConnection(): HasOne
+    {
+        return $this->hasOne(GmailConnection::class)
+            ->where('purpose', GmailConnection::PURPOSE_ADMIN);
+    }
 }

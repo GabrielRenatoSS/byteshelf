@@ -30,6 +30,7 @@ Route::post('/login', [LoginController::class, 'authenticate'])
 Route::view('/cadastro', 'cadastro')->name('cadastro');
 
 // Login com Google
+
 Route::get('/auth/google', [UserController::class, 'redirectToGoogle'])
     ->name('google.redirect');
 
@@ -37,6 +38,7 @@ Route::get('/auth/google/callback', [UserController::class, 'handleGoogleCallbac
     ->name('google.callback');
 
 // Recuperação de senha
+
 Route::get('/recuperacaosenha', [RecuperarSenhaController::class, 'create'])
     ->name('password.request');
 
@@ -203,13 +205,8 @@ Route::middleware(['auth', 'IsAdmin'])->group(function () {
 
 Route::middleware(['auth'])->group(function () {
 
-    // Callback compartilhado.
-    // O controlador verifica a identidade do usuário.
-
     Route::get('/admin/gmail/callback', [GmailOAuthController::class, 'callback'])
         ->name('admin.gmail.callback');
-
-    // Exclusivo do superadministrador.
 
     Route::get('/admin/gmail/recuperacao', [GmailOAuthController::class, 'recoverySettings'])
         ->name('admin.gmail.recovery');
@@ -259,7 +256,17 @@ Route::middleware(['auth', 'IsAdmin'])->group(function () {
     Route::patch('/user/{id}/bloqueio', [UserController::class, 'toggleBlock'])
         ->name('user.block');
 
-    Route::patch('/user/{id}/promover', [UserController::class, 'promoverAdministrador'])
+    // Alteração do tipo de conta: somente o superadministrador.
+    Route::patch('/users/{id}/tipo', [UserController::class, 'updateRole'])
+        ->whereNumber('id')
+        ->name('users.role.update');
+
+    // Transferência do superadministrador.
+    Route::post('/admin/super-administrador/transferir', [UserController::class, 'transferSuperAdmin'])
+        ->name('admin.super-admin.transfer');
+
+    // Compatibilidade temporária com o antigo botão.
+    Route::patch('/user/{id}/promover', [UserController::class, 'redirectToRoleEditor'])
         ->whereNumber('id')
         ->name('user.promover');
 

@@ -4,7 +4,9 @@ namespace App\Http\Controllers;
 
 use App\Models\User;
 use Illuminate\Http\Request;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Support\Facades\Auth;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -18,6 +20,17 @@ class UserController extends Controller
         'aluno.iffar.edu.br',
         'iffar.edu.br',
     ];
+
+    private function superAdminCandidates(int $currentUserId)
+    {
+        return User::query()
+            ->where('tipo', 1)
+            ->where('bloqueio', false)
+            ->where('is_super_admin', false)
+            ->where('id', '!=', $currentUserId)
+            ->orderBy('name')
+            ->get(['id', 'name', 'email']);
+    }
 
     public function redirectToGoogle()
     {
@@ -37,9 +50,9 @@ class UserController extends Controller
         }
 
         $email = $googleUser->getEmail();
-        $dominio = substr(strrchr($email, '@'), 1);
+        $dominio = strtolower(substr(strrchr($email, '@'), 1));
 
-        if (! in_array($dominio, $this->dominiosPermitidos)) {
+        if (!in_array($dominio, $this->dominiosPermitidos, true)) {
             return redirect()->route('login')->withErrors([
                 'google' => 'Use um e-mail institucional (@iffarroupilha.edu.br ou @aluno.iffar.edu.br).',
             ]);
@@ -50,7 +63,7 @@ class UserController extends Controller
             ->first();
 
         if ($user) {
-            if (! $user->google_id) {
+            if (!$user->google_id) {
                 $user->google_id = $googleUser->getId();
                 $user->save();
             }
@@ -96,7 +109,7 @@ class UserController extends Controller
             substr(strrchr($dados['email'], '@'), 1)
         );
 
-        if (! in_array($dominio, $this->dominiosPermitidos, true)) {
+        if (!in_array($dominio, $this->dominiosPermitidos, true)) {
             throw ValidationException::withMessages([
                 'email' => 'Use um e-mail institucional.',
             ]);
@@ -147,6 +160,7 @@ class UserController extends Controller
                 'cpf' => $user->cpf,
                 'telefone' => $user->telefone,
                 'tipo' => $user->tipo,
+                'is_super_admin' => $user->isSuperAdmin(),
                 'matricula' => $user->matricula,
                 'email' => $user->email,
                 'bloqueio' => $user->bloqueio,
@@ -166,7 +180,7 @@ class UserController extends Controller
     {
         $user = User::findOrFail($id);
 
-        $isOwnProfile = auth()->id() === $user->id;
+        $isOwnProfile = (int) auth()->id() === (int) $user->id;
 
         abort_unless(
             $isOwnProfile
@@ -175,48 +189,72 @@ class UserController extends Controller
             403
         );
 
+        $eligibleSuperAdmins = (
+            $isOwnProfile && auth()->user()->isSuperAdmin()
+        )
+            ? $this->superAdminCandidates((int) $user->id)
+            : collect();
+
         return view(
             $isOwnProfile ? 'users.profile' : 'visualizar_usuario',
             [
                 'user' => $user,
                 'is_own_profile' => $isOwnProfile,
                 'editing' => false,
+                'eligibleSuperAdmins' => $eligibleSuperAdmins,
             ]
         );
     }
 
     public function edit(string $id)
     {
-        if (auth()->id() != $id && ! auth()->user()->isAdmin()) {
-            abort(403, 'Acesso negado');
+        $authUser = auth()->user();
+
+        if (
+            (int) $authUser->id !== (int) $id
+            && !$authUser->isAdmin()
+        ) {
+            abort(403, 'Acesso negado.');
         }
 
         $user = User::findOrFail($id);
 
         abort_if(
-            $user->isSuperAdmin() && auth()->id() != $user->id,
+            $user->isSuperAdmin() && (int) $authUser->id !== (int) $user->id,
             403,
             'Não é permitido editar o Administrador Principal.'
         );
 
+        $isOwnProfile = (int) $authUser->id === (int) $user->id;
+
+        $eligibleSuperAdmins = (
+            $isOwnProfile && $authUser->isSuperAdmin()
+        )
+            ? $this->superAdminCandidates((int) $user->id)
+            : collect();
+
         return view('users.profile', [
             'user' => $user,
-            'is_own_profile' => auth()->id() === $user->id,
+            'is_own_profile' => $isOwnProfile,
             'editing' => true,
+            'eligibleSuperAdmins' => $eligibleSuperAdmins,
         ]);
     }
 
     public function update(Request $request, string $id)
     {
+        $authUser = $request->user();
+
         abort_unless(
-            auth()->id() == $id || auth()->user()->isAdmin(),
+            (int) $authUser->id === (int) $id
+            || $authUser->isAdmin(),
             403
         );
 
         $user = User::findOrFail($id);
 
         abort_if(
-            $user->isSuperAdmin() && auth()->id() != $user->id,
+            $user->isSuperAdmin() && (int) $authUser->id !== (int) $user->id,
             403,
             'Não é permitido editar o Administrador Principal.'
         );
@@ -231,7 +269,7 @@ class UserController extends Controller
         ]);
 
         $data = array_filter($data, function ($value) {
-            return ! is_null($value);
+            return !is_null($value);
         });
 
         if ($request->hasFile('foto')) {
@@ -247,13 +285,166 @@ class UserController extends Controller
 
         $user->update($data);
 
-        return redirect()->route('users.show', $user->id);
+        return redirect()->route('users.show', $user->id)
+            ->with('success', 'Dados atualizados com sucesso.');
+    }
+
+    /**
+     * Altera o tipo de conta.
+     * Exclusivo do superadministrador.
+     */
+    public function updateRole(Request $request, string $id)
+    {
+        abort_unless(
+            $request->user()->isSuperAdmin(),
+            403,
+            'Somente o superadministrador pode alterar permissões.'
+        );
+
+        $validated = $request->validate([
+            'tipo' => ['required', 'in:0,1'],
+        ]);
+
+        $user = User::findOrFail($id);
+
+        abort_if(
+            $user->isSuperAdmin(),
+            403,
+            'Não é possível alterar o tipo de conta do superadministrador por esta opção.'
+        );
+
+        abort_if(
+            (int) $user->id === (int) $request->user()->id,
+            403,
+            'Utilize a transferência de superadministrador para alterar suas próprias permissões.'
+        );
+
+        $novoTipo = (int) $validated['tipo'];
+
+        if ($novoTipo === 1 && $user->bloqueio) {
+            return back()->withErrors([
+                'role' => 'Desbloqueie o usuário antes de promovê-lo a administrador.',
+            ]);
+        }
+
+        if ((int) $user->tipo === $novoTipo) {
+            return redirect()->route('users.edit', $user->id)
+                ->with('success', 'O tipo de conta já está configurado dessa forma.');
+        }
+
+        $user->tipo = $novoTipo;
+        $user->save();
+
+        $mensagem = $novoTipo === 1
+            ? 'Usuário promovido a administrador com sucesso!'
+            : 'Administrador alterado para usuário comum com sucesso!';
+
+        return redirect()->route('users.edit', $user->id)
+            ->with('success', $mensagem);
+    }
+
+    /**
+     * Compatibilidade com o antigo botão de promoção.
+     * Agora direciona para a tela de edição.
+     */
+    public function redirectToRoleEditor(Request $request, string $id)
+    {
+        abort_unless($request->user()->isSuperAdmin(), 403);
+
+        $user = User::findOrFail($id);
+
+        abort_if($user->isSuperAdmin(), 403);
+
+        return redirect()->route('users.edit', $user->id)
+            ->with('info', 'As permissões agora são gerenciadas na tela de edição do usuário.');
+    }
+
+    /**
+     * Transfere a função de superadministrador.
+     *
+     * O novo responsável precisa ser um administrador ativo.
+     * O antigo superadministrador continua como administrador.
+     */
+    public function transferSuperAdmin(Request $request): RedirectResponse
+    {
+        abort_unless(
+            $request->user()->isSuperAdmin(),
+            403,
+            'Somente o superadministrador pode realizar esta transferência.'
+        );
+
+        $validated = $request->validate([
+            'new_super_admin_id' => [
+                'required',
+                'integer',
+                'exists:users,id',
+            ],
+        ]);
+
+        $actorId = (int) $request->user()->id;
+        $newSuperAdminId = (int) $validated['new_super_admin_id'];
+
+        if ($actorId === $newSuperAdminId) {
+            return back()->withErrors([
+                'new_super_admin_id' => 'Selecione outro administrador.',
+            ]);
+        }
+
+        DB::transaction(function () use (
+            $actorId,
+            $newSuperAdminId
+        ) {
+            $actor = User::query()
+                ->lockForUpdate()
+                ->findOrFail($actorId);
+
+            abort_unless(
+                $actor->isSuperAdmin(),
+                403,
+                'Sua permissão de superadministrador não está mais ativa.'
+            );
+
+            $successor = User::query()
+                ->lockForUpdate()
+                ->findOrFail($newSuperAdminId);
+
+            if ($successor->bloqueio) {
+                throw ValidationException::withMessages([
+                    'new_super_admin_id' => 'O administrador escolhido está bloqueado.',
+                ]);
+            }
+
+            if (!$successor->isAdmin() || $successor->isSuperAdmin()) {
+                throw ValidationException::withMessages([
+                    'new_super_admin_id' => 'Escolha um administrador ativo que ainda não seja superadministrador.',
+                ]);
+            }
+
+            // Remove a função de qualquer responsável anterior.
+            User::query()
+                ->where('is_super_admin', true)
+                ->update([
+                    'is_super_admin' => false,
+                ]);
+
+            // Entrega a função ao novo responsável.
+            $successor->forceFill([
+                'tipo' => 1,
+                'is_super_admin' => true,
+            ])->save();
+        });
+
+        return redirect()->route('users.show', $actorId)
+            ->with(
+                'success',
+                'Superadministrador transferido com sucesso! Você continua como administrador comum.'
+            );
     }
 
     public function destroy(Request $request, $id)
     {
         $user = User::findOrFail($id);
-        $authUser = auth()->user();
+        $authUser = $request->user();
 
         abort_if(
             $user->isSuperAdmin(),
@@ -261,14 +452,17 @@ class UserController extends Controller
             'O Administrador Principal não pode ser excluído.'
         );
 
-        if ($authUser->id === $user->id || $authUser->isAdmin()) {
+        if (
+            (int) $authUser->id === (int) $user->id
+            || $authUser->isAdmin()
+        ) {
             if ($user->pedidos()->where('ativo', 1)->exists()) {
                 return back()->withErrors([
                     'user' => 'Encerre os pedidos ativos antes de excluir este usuário.',
                 ]);
             }
 
-            if ($authUser->id === $user->id) {
+            if ((int) $authUser->id === (int) $user->id) {
                 Auth::logout();
                 $request->session()->invalidate();
                 $request->session()->regenerateToken();
@@ -279,7 +473,7 @@ class UserController extends Controller
 
             $user->delete();
 
-            return back();
+            return back()->with('success', 'Usuário removido com sucesso.');
         }
 
         abort(403);
@@ -298,7 +492,7 @@ class UserController extends Controller
         );
 
         if ((int) $user->tipo === 0) {
-            if (! $user->bloqueio) {
+            if (!$user->bloqueio) {
                 $user->bloqueio = 1;
                 $mensagem = 'Usuário bloqueado com sucesso!';
             } else {
@@ -316,46 +510,11 @@ class UserController extends Controller
         ]);
     }
 
-    public function promoverAdministrador(Request $request, string $id)
-    {
-        abort_unless(
-            $request->user()->isAdmin() && ! $request->user()->bloqueio,
-            403,
-            'Você não possui permissão para promover usuários.'
-        );
-
-        $user = User::findOrFail($id);
-
-        if ($user->isSuperAdmin()) {
-            return back()->withErrors([
-                'user' => 'Esta conta pertence ao Administrador Principal.',
-            ]);
-        }
-
-        if ($user->isAdmin()) {
-            return back()->with('success', 'Este usuário já é administrador.');
-        }
-
-        if ($user->bloqueio) {
-            return back()->withErrors([
-                'user' => 'Desbloqueie o usuário antes de promovê-lo.',
-            ]);
-        }
-
-        abort_unless((int) $user->tipo === 0, 403);
-
-        $user->tipo = 1;
-        $user->save();
-
-        return redirect()->route('users.show', $user->id)
-            ->with('success', 'Usuário promovido a administrador com sucesso!');
-    }
-
     public function aceitarRegulamento(Request $request)
     {
-        $user = auth()->user();
+        $user = $request->user();
 
-        if (! $user->aceitou_regulamento) {
+        if (!$user->aceitou_regulamento) {
             $user->update([
                 'aceitou_regulamento' => true,
                 'regulamento_aceito_em' => now(),
