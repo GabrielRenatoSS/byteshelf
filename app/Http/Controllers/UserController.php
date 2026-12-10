@@ -259,8 +259,8 @@ class UserController extends Controller
             'Não é permitido editar o Administrador Principal.'
         );
 
+        // O nome definido no cadastro não pode ser alterado pelo perfil.
         $data = $request->validate([
-            'name' => 'required|string|max:255',
             'cpf' => 'nullable|string|max:255',
             'dt_nasc' => 'nullable|date',
             'matricula' => 'nullable|string|max:255',

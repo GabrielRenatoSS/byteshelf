@@ -374,12 +374,6 @@
     >
         @csrf
         @method('PUT')
-
-        <input
-            type="hidden"
-            name="name"
-            value="{{ $user->name }}"
-        >
     </form>
 
     @if(!$is_own_profile && !auth()->user()->isAdmin())

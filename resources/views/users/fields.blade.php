@@ -26,7 +26,7 @@
             in_array($campo, ['name', 'email', 'telefone'])
         )
 
-            @if($editing && $campo !== 'email')
+            @if($editing && !in_array($campo, ['name', 'email']))
 
                 <label class="personal-field {{ $modifier }}">
                     <strong>{{ $label }}:</strong>
@@ -36,7 +36,6 @@
                         type="{{ $campo === 'dt_nasc' ? 'date' : 'text' }}"
                         name="{{ $campo }}"
                         value="{{ old($campo, $user->$campo) }}"
-                        @required($campo === 'name')
                         maxlength="255"
                     >
                 </label>
