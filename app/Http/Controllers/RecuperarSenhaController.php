@@ -14,11 +14,17 @@ use Throwable;
 
 class RecuperarSenhaController extends Controller
 {
-    // Conforme o requisito: usar e-mail institucional.
-    private const DOMINIOS_PERMITIDOS = ['aluno.iffar.edu.br', 'iffar.edu.br', 'iffarroupilha.edu.br'];
+    private const DOMINIOS_PERMITIDOS = [
+        'aluno.iffar.edu.br',
+        'iffar.edu.br',
+        'iffarroupilha.edu.br',
+    ];
 
     private const TEMPO_EXPIRACAO_MINUTOS = 3;
 
+    /**
+     * Verifica se o e-mail pertence a um domínio institucional.
+     */
     private function dominioValido(string $email): bool
     {
         $partes = explode('@', $email);
@@ -27,235 +33,376 @@ class RecuperarSenhaController extends Controller
             return false;
         }
 
-        return in_array(strtolower($partes[1]), self::DOMINIOS_PERMITIDOS, true);
+        return in_array(
+            strtolower($partes[1]),
+            self::DOMINIOS_PERMITIDOS,
+            true
+        );
     }
 
-    // Tela 1: informar e-mail.
+    /**
+     * Remove códigos anteriores do mesmo e-mail.
+     */
+    private function removerCodigos(string $email): void
+    {
+        DB::table('codigos_recuperacao')
+            ->whereRaw('LOWER(email) = ?', [$email])
+            ->delete();
+    }
+
+    /**
+     * Tela inicial de recuperação.
+     */
     public function create()
     {
         return view('recuperar_senha');
     }
 
-    // Envia o código de 6 dígitos por e-mail.
+    /**
+     * Envia o código de recuperação pelo Gmail.
+     */
+    public function enviarCodigo(
+        Request $request,
+        GmailApiService $gmail
+    ) {
+        // Normaliza o endereço antes da validação.
+        $email = strtolower(trim((string) $request->input('email')));
 
-public function enviarCodigo(
-    Request $request,
-    GmailApiService $gmail
-) {
-    $request->validate([
-        'email' => ['required', 'email'],
-    ], [
-        'email.required' => 'Informe seu e-mail institucional.',
-        'email.email' => 'Informe um e-mail válido.',
-    ]);
+        $request->merge([
+            'email' => $email,
+        ]);
 
-    if (!$this->dominioValido($request->email)) {
-        return back()
-            ->withErrors([
-                'email' => 'Use seu e-mail institucional (@aluno.iffar.edu.br, @iffar.edu.br ou @iffarroupilha.edu.br).'
-            ])
-            ->onlyInput('email');
-    }
+        $request->validate([
+            'email' => ['required', 'email'],
+        ], [
+            'email.required' => 'Informe seu e-mail institucional.',
+            'email.email' => 'Informe um e-mail válido.',
+        ]);
 
-    $user = User::where('email', $request->email)->first();
+        if (!$this->dominioValido($email)) {
+            return back()
+                ->withErrors([
+                    'email' => 'Use seu e-mail institucional (@aluno.iffar.edu.br, @iffar.edu.br ou @iffarroupilha.edu.br).'
+                ])
+                ->onlyInput('email');
+        }
 
-    if (!$user) {
-        return back()
-            ->withErrors(['email' => 'E-mail não cadastrado.'])
-            ->onlyInput('email');
-    }
+        // Localiza o usuário.
+        $user = User::query()
+            ->whereRaw('LOWER(email) = ?', [$email])
+            ->first();
 
-    $recoveryEmail = strtolower(
-        config(
-            'services.gmail.recovery_email',
-            'byteshelf2026@gmail.com'
-        )
-    );
+        if (!$user) {
+            return back()
+                ->withErrors([
+                    'email' => 'E-mail não cadastrado.'
+                ])
+                ->onlyInput('email');
+        }
 
-    $connection = GmailConnection::query()
-        ->whereNull('user_id')
-        ->where('purpose', GmailConnection::PURPOSE_RECOVERY)
-        ->where('email', $recoveryEmail)
-        ->first();
-
-    if (!$connection) {
-        return back()
-            ->withErrors([
-                'email' => 'O serviço de recuperação de senha ainda não está configurado.'
-            ])
-            ->onlyInput('email');
-    }
-
-    $codigo = str_pad(
-        (string) random_int(0, 999999),
-        6,
-        '0',
-        STR_PAD_LEFT
-    );
-
-    DB::table('codigos_recuperacao')
-        ->where('email', $request->email)
-        ->delete();
-
-    DB::table('codigos_recuperacao')->insert([
-        'email' => $request->email,
-        'codigo' => $codigo,
-        'expira_em' => Carbon::now()->addMinutes(
-            self::TEMPO_EXPIRACAO_MINUTOS
-        ),
-        'created_at' => now(),
-        'updated_at' => now(),
-    ]);
-
-    try {
-        $mail = new CodigoRecuperacaoMail($codigo);
-
-        $gmail->sendHtml(
-            $connection,
-            $request->email,
-            'Código de recuperação de senha - ByteShelf',
-            $mail->render()
+        // Identifica a conta Gmail exclusiva para recuperação.
+        $recoveryEmail = strtolower(
+            trim(
+                config(
+                    'services.gmail.recovery_email',
+                    'byteshelf2026@gmail.com'
+                )
+            )
         );
 
-    } catch (Throwable $exception) {
-        report($exception);
+        $connection = GmailConnection::query()
+            ->whereNull('user_id')
+            ->where(
+                'purpose',
+                GmailConnection::PURPOSE_RECOVERY
+            )
+            ->whereRaw('LOWER(email) = ?', [$recoveryEmail])
+            ->first();
 
-        DB::table('codigos_recuperacao')
-            ->where('email', $request->email)
-            ->delete();
+        if (!$connection) {
+            return back()
+                ->withErrors([
+                    'email' => 'O serviço de recuperação de senha ainda não está configurado.'
+                ])
+                ->onlyInput('email');
+        }
 
-        return back()
-            ->withErrors([
-                'email' => 'Não foi possível enviar o código. Tente novamente mais tarde.'
-            ])
-            ->onlyInput('email');
+        // Gera um código numérico de seis dígitos.
+        $codigo = str_pad(
+            (string) random_int(0, 999999),
+            6,
+            '0',
+            STR_PAD_LEFT
+        );
+
+        // Remove códigos anteriores.
+        $this->removerCodigos($email);
+
+        // Registra o novo código.
+        DB::table('codigos_recuperacao')->insert([
+            'email' => $email,
+            'codigo' => $codigo,
+            'expira_em' => Carbon::now()->addMinutes(
+                self::TEMPO_EXPIRACAO_MINUTOS
+            ),
+            'created_at' => now(),
+            'updated_at' => now(),
+        ]);
+
+        try {
+            $mail = new CodigoRecuperacaoMail($codigo);
+
+            $gmail->sendHtml(
+                $connection,
+                $email,
+                'Código de recuperação de senha - ByteShelf',
+                $mail->render()
+            );
+
+        } catch (Throwable $exception) {
+
+            // Registra o erro real nos logs.
+            report($exception);
+
+            // Remove o código que não pôde ser enviado.
+            $this->removerCodigos($email);
+
+            return back()
+                ->withErrors([
+                    'email' => 'Não foi possível enviar o código. Tente novamente mais tarde.'
+                ])
+                ->onlyInput('email');
+        }
+
+        // Salva o e-mail na sessão somente após o envio.
+        $request->session()->put(
+            'recuperacao_email',
+            $email
+        );
+
+        $request->session()->forget(
+            'recuperacao_codigo_validado'
+        );
+
+        return redirect()
+            ->route('codigo.form')
+            ->with(
+                'status',
+                'Código enviado para o seu e-mail institucional.'
+            );
     }
 
-    $request->session()->put(
-        'recuperacao_email',
-        $request->email
-    );
-
-    $request->session()->forget(
-        'recuperacao_codigo_validado'
-    );
-
-    return redirect()
-        ->route('codigo.form')
-        ->with(
-            'status',
-            'Código enviado para o seu e-mail institucional.'
-        );
-}
-
-
-    // Tela 2: informar código.
+    /**
+     * Tela para informar o código recebido.
+     */
     public function codigoForm(Request $request)
     {
-        $email = $request->session()->get('recuperacao_email');
+        $email = $request->session()->get(
+            'recuperacao_email'
+        );
 
-        if (! $email) {
+        if (!$email) {
             return redirect()->route('password.request');
         }
 
-        return view('codigo_verificacao', ['email' => $email]);
+        return view('codigo_verificacao', [
+            'email' => $email,
+        ]);
     }
 
-    // Verifica o código digitado.
+    /**
+     * Verifica o código informado pelo usuário.
+     */
     public function verificarCodigo(Request $request)
     {
         $request->validate([
-            'codigo' => ['required', 'string', 'size:6'],
+            'codigo' => ['required', 'digits:6'],
         ], [
             'codigo.required' => 'Informe o código recebido por e-mail.',
-            'codigo.size' => 'O código precisa ter 6 dígitos.',
+            'codigo.digits' => 'O código precisa conter exatamente 6 números.',
         ]);
 
-        $email = $request->session()->get('recuperacao_email');
+        $email = $request->session()->get(
+            'recuperacao_email'
+        );
 
-        if (! $email) {
+        if (!$email) {
             return redirect()->route('password.request');
         }
 
-        $registro = DB::table('codigos_recuperacao')
-            ->where('email', $email)
-            ->where('codigo', $request->codigo)
-            ->first();
-
-        if (! $registro) {
-            return back()->withErrors(['codigo' => 'Código inválido.']);
-        }
-
-        if (Carbon::parse($registro->expira_em)->isPast()) {
-            return back()->withErrors(['codigo' => 'Código expirado. Reenvie o código.']);
-        }
-
-        $request->session()->put('recuperacao_codigo_validado', $request->codigo);
-
-        return redirect()->route('nova.senha.form');
-    }
-
-    // Tela 3: informar nova senha.
-    public function novaSenhaForm(Request $request)
-    {
-        $email = $request->session()->get('recuperacao_email');
-        $codigo = $request->session()->get('recuperacao_codigo_validado');
-
-        if (! $email || ! $codigo) {
-            return redirect()->route('password.request');
-        }
-
-        return view('nova_senha');
-    }
-
-    // Salva a nova senha.
-    public function redefinirSenha(Request $request)
-    {
-        $request->validate([
-            'password' => ['required', 'min:8', 'confirmed'],
-        ], [
-            'password.required' => 'Informe a nova senha.',
-            'password.min' => 'A senha precisa ter no mínimo 8 caracteres.',
-            'password.confirmed' => 'A confirmação da senha não confere.',
-        ]);
-
-        $email = $request->session()->get('recuperacao_email');
-        $codigo = $request->session()->get('recuperacao_codigo_validado');
-
-        if (! $email || ! $codigo) {
-            return redirect()
-                ->route('password.request')
-                ->withErrors(['email' => 'Inicie a recuperação de senha novamente.']);
-        }
+        $codigo = (string) $request->input('codigo');
 
         $registro = DB::table('codigos_recuperacao')
             ->where('email', $email)
             ->where('codigo', $codigo)
             ->first();
 
-        if (! $registro || Carbon::parse($registro->expira_em)->isPast()) {
-            return redirect()
-                ->route('password.request')
-                ->withErrors(['email' => 'Código inválido ou expirado. Inicie o processo novamente.']);
+        if (!$registro) {
+            return back()
+                ->withErrors([
+                    'codigo' => 'Código inválido.'
+                ]);
         }
 
-        $user = User::where('email', $email)->first();
+        if (Carbon::parse($registro->expira_em)->isPast()) {
 
-        if (! $user) {
-            return redirect()
-                ->route('password.request')
-                ->withErrors(['email' => 'Usuário não encontrado.']);
+            $this->removerCodigos($email);
+
+            $request->session()->forget(
+                'recuperacao_codigo_validado'
+            );
+
+            return back()
+                ->withErrors([
+                    'codigo' => 'Código expirado. Reenvie o código.'
+                ]);
         }
 
-        $user->password = Hash::make($request->password);
+        // Autoriza a próxima etapa.
+        $request->session()->put(
+            'recuperacao_codigo_validado',
+            $codigo
+        );
+
+        return redirect()->route('nova.senha.form');
+    }
+
+    /**
+     * Tela para cadastrar a nova senha.
+     */
+    public function novaSenhaForm(Request $request)
+    {
+        $email = $request->session()->get(
+            'recuperacao_email'
+        );
+
+        $codigo = $request->session()->get(
+            'recuperacao_codigo_validado'
+        );
+
+        if (!$email || !$codigo) {
+            return redirect()->route('password.request');
+        }
+
+        // Confere novamente se o código continua válido.
+        $registro = DB::table('codigos_recuperacao')
+            ->where('email', $email)
+            ->where('codigo', $codigo)
+            ->first();
+
+        if (
+            !$registro ||
+            Carbon::parse($registro->expira_em)->isPast()
+        ) {
+            $this->removerCodigos($email);
+
+            $request->session()->forget([
+                'recuperacao_email',
+                'recuperacao_codigo_validado',
+            ]);
+
+            return redirect()
+                ->route('password.request')
+                ->withErrors([
+                    'email' => 'Código inválido ou expirado. Inicie a recuperação novamente.'
+                ]);
+        }
+
+        return view('nova_senha');
+    }
+
+    /**
+     * Salva a nova senha do usuário.
+     */
+    public function redefinirSenha(Request $request)
+    {
+        $request->validate([
+            'password' => [
+                'required',
+                'min:8',
+                'confirmed',
+            ],
+        ], [
+            'password.required' => 'Informe a nova senha.',
+            'password.min' => 'A senha precisa ter no mínimo 8 caracteres.',
+            'password.confirmed' => 'A confirmação da senha não confere.',
+        ]);
+
+        $email = $request->session()->get(
+            'recuperacao_email'
+        );
+
+        $codigo = $request->session()->get(
+            'recuperacao_codigo_validado'
+        );
+
+        if (!$email || !$codigo) {
+            return redirect()
+                ->route('password.request')
+                ->withErrors([
+                    'email' => 'Inicie a recuperação de senha novamente.'
+                ]);
+        }
+
+        // Confere novamente o código antes de alterar a senha.
+        $registro = DB::table('codigos_recuperacao')
+            ->where('email', $email)
+            ->where('codigo', $codigo)
+            ->first();
+
+        if (
+            !$registro ||
+            Carbon::parse($registro->expira_em)->isPast()
+        ) {
+            $this->removerCodigos($email);
+
+            $request->session()->forget([
+                'recuperacao_email',
+                'recuperacao_codigo_validado',
+            ]);
+
+            return redirect()
+                ->route('password.request')
+                ->withErrors([
+                    'email' => 'Código inválido ou expirado. Inicie o processo novamente.'
+                ]);
+        }
+
+        // Localiza novamente o usuário.
+        $user = User::query()
+            ->whereRaw('LOWER(email) = ?', [$email])
+            ->first();
+
+        if (!$user) {
+            return redirect()
+                ->route('password.request')
+                ->withErrors([
+                    'email' => 'Usuário não encontrado.'
+                ]);
+        }
+
+        // Atualiza a senha.
+        $user->password = Hash::make(
+            $request->password
+        );
+
         $user->save();
 
-        DB::table('codigos_recuperacao')
-            ->where('email', $email)
-            ->delete();
+        // Invalida o código utilizado.
+        $this->removerCodigos($email);
 
-        $request->session()->forget(['recuperacao_email', 'recuperacao_codigo_validado']);
+        // Limpa os dados da recuperação.
+        $request->session()->forget([
+            'recuperacao_email',
+            'recuperacao_codigo_validado',
+        ]);
 
-        return redirect('/')->with('status', 'Senha redefinida com sucesso! Faça login com a nova senha.');
+        $request->session()->regenerate();
+
+        return redirect('/')
+            ->with(
+                'status',
+                'Senha redefinida com sucesso! Faça login com a nova senha.'
+            );
     }
 }

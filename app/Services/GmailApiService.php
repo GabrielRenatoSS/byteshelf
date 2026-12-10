@@ -36,11 +36,11 @@ class GmailApiService
         $client->setPrompt('consent select_account');
         $client->setIncludeGrantedScopes(true);
 
+        // Permissões mínimas necessárias.
         $client->setScopes([
             'openid',
             'email',
             'https://www.googleapis.com/auth/gmail.send',
-            'https://www.googleapis.com/auth/gmail.metadata',
         ]);
 
         return $client;
@@ -183,20 +183,11 @@ class GmailApiService
 
         $client->setAccessToken($token);
 
+        // Não consulta mais users.getProfile().
+        // O endereço do remetente já foi validado durante o OAuth.
+        // Isso evita exigir gmail.metadata.
+
         $gmail = new Gmail($client);
-
-        // Confere a identidade da conta autenticada.
-        $profile = $gmail->users->getProfile('me');
-
-        $authenticatedEmail = strtolower(
-            trim((string) $profile->getEmailAddress())
-        );
-
-        if ($authenticatedEmail !== $senderEmail) {
-            throw new RuntimeException(
-                'A conta autenticada não corresponde ao remetente cadastrado.'
-            );
-        }
 
         // Protege o cabeçalho do assunto.
         $subject = trim(

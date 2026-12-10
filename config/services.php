@@ -6,12 +6,6 @@ return [
     |--------------------------------------------------------------------------
     | Third Party Services
     |--------------------------------------------------------------------------
-    |
-    | This file is for storing the credentials for third party services such
-    | as Mailgun, Postmark, AWS and more. This file provides the de facto
-    | location for this type of information, allowing packages to have
-    | a conventional file to locate the various service credentials.
-    |
     */
 
     'postmark' => [
@@ -35,21 +29,34 @@ return [
         ],
     ],
 
+    // Configuração geral Google.
     'google' => [
         'client_id' => env('GOOGLE_CLIENT_ID'),
         'client_secret' => env('GOOGLE_CLIENT_SECRET'),
         'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
 
-   'gmail' => [
-    'client_id' => env('GMAIL_CLIENT_ID'),
-    'client_secret' => env('GMAIL_CLIENT_SECRET'),
-    'redirect' => env('GMAIL_REDIRECT_URI'),
-    'recovery_email' => env(
-        'GMAIL_RECOVERY_EMAIL',
-        'byteshelf2026@gmail.com'
-    ),
-],
+    // Configuração utilizada pelo GmailApiService.
+    'gmail' => [
+        'client_id' => env(
+            'GMAIL_CLIENT_ID',
+            env('GOOGLE_CLIENT_ID')
+        ),
 
+        'client_secret' => env(
+            'GMAIL_CLIENT_SECRET',
+            env('GOOGLE_CLIENT_SECRET')
+        ),
+
+        'redirect' => env(
+            'GMAIL_REDIRECT_URI',
+            env('GOOGLE_REDIRECT_URI')
+        ),
+
+        'recovery_email' => env(
+            'GMAIL_RECOVERY_EMAIL',
+            'byteshelf2026@gmail.com'
+        ),
+    ],
 
 ];

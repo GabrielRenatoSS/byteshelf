@@ -206,6 +206,7 @@ class GmailOAuthController extends Controller
 
             if ($recovery) {
                 $query->whereNull('user_id');
+                ->where('connection_key', 'recovery');
             } else {
                 $query->where('user_id', $userId);
             }
