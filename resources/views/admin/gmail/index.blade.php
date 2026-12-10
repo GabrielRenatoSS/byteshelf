@@ -303,16 +303,17 @@
 
 
 @push('styles')
+    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;700&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+    <link rel="stylesheet" href="{{ asset('css/global.css') }}">
+    <link rel="stylesheet" href="{{ asset('css/perfil.css') }}">
 
-<link
-    rel="stylesheet"
-    href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css"
->
 
 <style>
 
 .email-settings-page {
     padding-bottom: 45px;
+    font-family: 'Montserrat', sans-serif;
 }
 
 .email-page-header {

@@ -53,7 +53,7 @@ class GmailOAuthController extends Controller
 
     /**
      * Tela antiga da conta fixa de recuperação.
-     * Mantida para compatibilidade com as rotas existentes.
+     * Mantida para compatibilidade.
      */
     public function recoverySettings(Request $request): View
     {
@@ -75,7 +75,10 @@ class GmailOAuthController extends Controller
     {
         $user = $request->user();
 
-        abort_unless($user && $user->isAdmin(), 403);
+        abort_unless(
+            $user && ($user->isAdmin() || $user->isSuperAdmin()),
+            403
+        );
 
         return $this->beginOAuth(
             $request,
@@ -148,9 +151,8 @@ class GmailOAuthController extends Controller
 
         $recovery = $purpose === GmailConnection::PURPOSE_RECOVERY;
 
-        $redirectRoute = $recovery
-            ? 'admin.gmail.recovery'
-            : 'admin.gmail.index';
+        // Todas as conexões retornam à página unificada.
+        $redirectRoute = 'admin.gmail.index';
 
         $user = $request->user();
 
@@ -171,11 +173,11 @@ class GmailOAuthController extends Controller
 
         } else {
 
-            // O administrador somente pode conectar
-            // sua própria conta Gmail.
+            // Administrador ou superadministrador pode
+            // conectar somente sua própria conta.
             abort_unless(
                 $user &&
-                $user->isAdmin() &&
+                ($user->isAdmin() || $user->isSuperAdmin()) &&
                 (int) ($pending['user_id'] ?? 0) === (int) $user->id,
                 403
             );
@@ -286,7 +288,10 @@ class GmailOAuthController extends Controller
     {
         $user = $request->user();
 
-        abort_unless($user && $user->isAdmin(), 403);
+        abort_unless(
+            $user && ($user->isAdmin() || $user->isSuperAdmin()),
+            403
+        );
 
         GmailConnection::query()
             ->where('user_id', $user->id)
@@ -312,7 +317,7 @@ class GmailOAuthController extends Controller
             ->delete();
 
         return redirect()
-            ->route('admin.gmail.recovery')
+            ->route('admin.gmail.index')
             ->with('success', 'Conta de recuperação desconectada.');
     }
 }
