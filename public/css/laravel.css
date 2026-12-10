@@ -245,6 +245,27 @@ main.reservation-cart h1 {
     max-height: max(180px, calc(100dvh - 145px));
 }
 
+/* O espaçamento pertence ao link inteiro, com uma coluna fixa para os ícones. */
+.sidebar:is(.account-sidebar, .account-menu-drawer) li {
+    padding: 0;
+    min-width: 0;
+}
+
+:is(.account-sidebar, .account-menu-drawer) li a {
+    min-width: 0;
+    min-height: 44px;
+    padding: 12px 10px;
+    gap: 10px;
+}
+
+:is(.account-sidebar, .account-menu-drawer) li i {
+    flex: 0 0 25px;
+}
+
+.account-menu-label {
+    white-space: nowrap;
+}
+
 .account-sidebar nav {
     min-height: 0;
     overflow-y: auto;
@@ -258,9 +279,6 @@ main.reservation-cart h1 {
     scrollbar-color: #ffffff99 transparent;
 }
 
-@media (max-width: 920px) {
-    .sidebar.account-sidebar { position: static; }
-}
 .sidebar-notification-dot {
     width: 9px;
     height: 9px;
@@ -286,17 +304,6 @@ main.reservation-cart h1 {
 }
 
 @media (max-width: 700px) {
-    .container:has(> .account-sidebar) {
-        flex-direction: column !important;
-        height: auto;
-    }
-
-    .container:has(> .account-sidebar) > .account-sidebar {
-        width: calc(100% - 40px);
-        min-width: 0;
-        margin: 24px 20px 0;
-    }
-
     .container:has(> .account-sidebar) > .content {
         width: 100%;
         padding-inline: 20px;
@@ -384,6 +391,7 @@ main.reservation-cart h1 {
     }
 
     .container:has(> .account-sidebar) > .account-sidebar {
+        position: static;
         display: grid;
         grid-template-columns: minmax(0, 1fr) auto;
         align-items: center;
@@ -395,21 +403,22 @@ main.reservation-cart h1 {
         padding: 10px 14px;
     }
 
-    .account-sidebar h2 {
+    .account-sidebar .account-sidebar-greeting {
         margin: 0;
+        min-width: 0;
         text-align: left;
         font-size: clamp(1rem, 3vw, 1.25rem);
+        line-height: 1.2;
         overflow-wrap: anywhere;
     }
 
     .account-sidebar nav { grid-column: 1 / -1; max-height: 45dvh; }
     .account-menu-enabled .account-sidebar .account-menu-toggle[aria-expanded="false"] + nav { display: none; }
-    .account-sidebar :is(li, li a) { min-height: 44px; }
-    .account-sidebar li { padding-block: 0; }
 
     .account-menu-enabled .account-menu-toggle {
         display: inline-flex;
         align-items: center;
+        justify-self: end;
         gap: 8px;
         min-height: 44px;
         padding: 6px 12px;
@@ -566,8 +575,6 @@ main.reservation-cart h1 {
     }
 
     .account-menu-drawer nav { min-height: 0; overflow: auto; overscroll-behavior: contain; margin-top: 12px; }
-    .account-menu-drawer li { padding-block: 0; }
-    .account-menu-drawer :is(li, li a) { min-height: 44px; }
 }
 
 .account-menu-drawer:not([open]) { display: none; }

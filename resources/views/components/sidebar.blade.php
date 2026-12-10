@@ -45,7 +45,7 @@
 
 <aside class="sidebar account-sidebar">
 
-    <h2>
+    <h2 class="account-sidebar-greeting">
         Olá, {{ explode(' ', $usuario->name ?? '')[0] }}!
     </h2>
 
@@ -82,7 +82,7 @@
 
                             <i class="{{ $icone }}"></i>
 
-                            {{ $label }}
+                            <span class="account-menu-label">{{ $label }}</span>
 
                             @if(
                                 $rota === 'notificacoes.index' &&
@@ -103,7 +103,7 @@
                     @else
 
                         <i class="{{ $icone }}"></i>
-                        {{ $label }}
+                        <span class="account-menu-label">{{ $label }}</span>
 
                     @endif
 
