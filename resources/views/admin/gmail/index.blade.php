@@ -1,23 +1,41 @@
 @extends('layouts.app')
 
 @section('title', 'ByteShelf - Configurações de e-mail')
+@section('body-class', '')
 
 @push('styles')
     <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="{{ asset('css/perfil.css') }}">
 
     <style>
         /* =========================================
            CONFIGURAÇÕES DE E-MAIL - BYTESHELF
+           Estilos exclusivos desta página.
+           O layout compartilhado vem de layouts.app.
         ========================================= */
+
+        :root {
+            --email-blue: #1428d8;
+            --email-blue-dark: #101fb0;
+            --email-blue-light: #edf1ff;
+            --email-border: #e5e9f3;
+            --email-muted: #748094;
+        }
 
         .email-settings-page {
             width: 100%;
             min-width: 0;
+            max-width: 100%;
             padding-bottom: 45px;
             font-family: 'Montserrat', sans-serif;
             color: #171717;
+            box-sizing: border-box;
+        }
+
+        .email-settings-page *,
+        .email-settings-page *::before,
+        .email-settings-page *::after {
+            box-sizing: border-box;
         }
 
         .email-settings-page h1,
@@ -28,15 +46,7 @@
             font-family: 'Montserrat', sans-serif;
         }
 
-        :root {
-            --email-blue: #1428d8;
-            --email-blue-dark: #101fb0;
-            --email-blue-light: #edf1ff;
-            --email-border: #e5e9f3;
-            --email-muted: #748094;
-        }
-
-        /* CABEÇALHO */
+        /* CABEÇALHO DA PÁGINA */
 
         .email-page-header {
             display: flex;
@@ -44,6 +54,7 @@
             justify-content: space-between;
             gap: 20px;
             margin-bottom: 30px;
+            min-width: 0;
         }
 
         .email-eyebrow {
@@ -60,6 +71,7 @@
             color: #111111;
             font-size: clamp(25px, 3vw, 34px);
             font-weight: 800;
+            overflow-wrap: anywhere;
         }
 
         .email-page-header p {
@@ -93,6 +105,7 @@
             margin-bottom: 20px;
             font-size: 13px;
             line-height: 1.5;
+            overflow-wrap: anywhere;
         }
 
         .email-alert.success {
@@ -120,6 +133,7 @@
             gap: 22px;
             width: 100%;
             max-width: 1050px;
+            min-width: 0;
         }
 
         /* CARD */
@@ -149,6 +163,7 @@
             gap: 17px;
             padding: 23px 27px;
             border-bottom: 1px solid #edf0f6;
+            min-width: 0;
         }
 
         /* LOGO GMAIL */
@@ -182,6 +197,7 @@
             color: #171717;
             font-size: 19px;
             font-weight: 800;
+            overflow-wrap: anywhere;
         }
 
         .email-card-heading p {
@@ -203,6 +219,7 @@
             font-size: 11px;
             font-weight: 700;
             white-space: nowrap;
+            flex-shrink: 0;
         }
 
         .email-badge span {
@@ -227,6 +244,7 @@
         .email-card-body {
             flex: 1;
             padding: 25px 27px;
+            min-width: 0;
         }
 
         /* CONTA CONECTADA */
@@ -240,6 +258,7 @@
             border: 1px solid #e6eaf4;
             border-radius: 12px;
             color: var(--email-blue);
+            min-width: 0;
         }
 
         .email-account-box > i {
@@ -264,6 +283,7 @@
             font-size: 14px;
             font-weight: 700;
             overflow-wrap: anywhere;
+            word-break: break-word;
         }
 
         /* DESCRIÇÃO */
@@ -336,6 +356,7 @@
             color: var(--email-blue);
             font-size: 11px;
             font-weight: 700;
+            max-width: 100%;
         }
 
         /* RODAPÉ DOS CARDS */
@@ -403,18 +424,21 @@
             display: flex;
             align-items: flex-start;
             gap: 13px;
+            width: 100%;
             max-width: 1050px;
             margin-top: 24px;
             padding: 20px;
             border: 1px solid #e5e9f3;
             border-radius: 13px;
             background: #f5f7fc;
+            min-width: 0;
         }
 
         .email-security-note > i {
             margin-top: 2px;
             color: var(--email-blue);
             font-size: 21px;
+            flex-shrink: 0;
         }
 
         .email-security-note strong {
@@ -429,7 +453,7 @@
             line-height: 1.7;
         }
 
-        /* RESPONSIVIDADE */
+        /* TABLETS */
 
         @media (max-width: 768px) {
             .email-settings-page {
@@ -483,9 +507,22 @@
             }
         }
 
+        /* CELULARES */
+
         @media (max-width: 480px) {
+            .email-settings-page {
+                width: 100%;
+                min-width: 0;
+            }
+
+            .email-page-header {
+                align-items: center;
+                gap: 8px;
+            }
+
             .email-page-header h1 {
                 font-size: 21px;
+                line-height: 1.25;
             }
 
             .email-page-header p {
@@ -496,11 +533,17 @@
                 width: 43px;
                 height: 43px;
                 font-size: 18px;
+                border-radius: 50%;
             }
 
             .email-card-header {
                 flex-wrap: wrap;
                 padding: 16px;
+            }
+
+            .email-service-icon {
+                width: 53px;
+                height: 53px;
             }
 
             .email-card-heading {
@@ -509,6 +552,10 @@
 
             .email-card-heading h2 {
                 font-size: 15px;
+            }
+
+            .email-card-heading p {
+                font-size: 11px;
             }
 
             .email-badge {
@@ -545,6 +592,30 @@
 
             .email-security-note {
                 padding: 15px;
+            }
+        }
+
+        /* CELULARES MUITO ESTREITOS */
+
+        @media (max-width: 360px) {
+            .email-page-header h1 {
+                font-size: 19px;
+            }
+
+            .email-card-header {
+                gap: 9px;
+            }
+
+            .email-card-heading h2 {
+                font-size: 14px;
+            }
+
+            .email-badge {
+                margin-left: 0;
+            }
+
+            .email-admin-label {
+                font-size: 10px;
             }
         }
     </style>
