@@ -17,24 +17,43 @@ class GmailOAuthController extends Controller
     ) {}
 
     /**
-     * Tela de conexão Gmail do administrador.
+     * Página unificada de configurações de e-mail.
      */
     public function index(Request $request): View
     {
         $user = $request->user();
 
-        abort_unless($user && $user->isAdmin(), 403);
+        abort_unless(
+            $user && ($user->isAdmin() || $user->isSuperAdmin()),
+            403
+        );
 
+        // Gmail individual do administrador.
         $connection = GmailConnection::query()
             ->where('user_id', $user->id)
             ->where('purpose', GmailConnection::PURPOSE_ADMIN)
             ->first();
 
-        return view('admin.gmail.index', compact('connection'));
+        // Gmail de recuperação: exclusivo do superadministrador.
+        $recoveryConnection = null;
+
+        if ($user->isSuperAdmin()) {
+            $recoveryConnection = GmailConnection::query()
+                ->whereNull('user_id')
+                ->where('purpose', GmailConnection::PURPOSE_RECOVERY)
+                ->where('connection_key', 'recovery')
+                ->first();
+        }
+
+        return view('admin.gmail.index', [
+            'connection' => $connection,
+            'recoveryConnection' => $recoveryConnection,
+        ]);
     }
 
     /**
-     * Tela da conta fixa de recuperação.
+     * Tela antiga da conta fixa de recuperação.
+     * Mantida para compatibilidade com as rotas existentes.
      */
     public function recoverySettings(Request $request): View
     {
@@ -101,7 +120,7 @@ class GmailOAuthController extends Controller
     }
 
     /**
-     * Único endereço de retorno OAuth.
+     * Retorno da autorização OAuth.
      */
     public function callback(Request $request): RedirectResponse
     {
@@ -233,7 +252,6 @@ class GmailOAuthController extends Controller
                 'user_id' => $userId,
                 'purpose' => $purpose,
 
-                // Identificador exclusivo de cada conexão.
                 'connection_key' => $recovery
                     ? 'recovery'
                     : 'admin:' . $userId,
