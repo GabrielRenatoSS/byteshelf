@@ -17,10 +17,13 @@
                 <h1>Configurações de e-mail</h1>
                 <p>Gerencie as contas Gmail utilizadas pelo ByteShelf.</p>
             </div>
+
             <div class="email-header-icon">
                 <i class="fa-solid fa-envelope"></i>
             </div>
         </div>
+
+        {{-- MENSAGENS DE RETORNO --}}
 
         @if(session('success'))
             <div class="email-alert success">
@@ -43,15 +46,6 @@
             </div>
         @endif
 
-        <div class="email-info-banner">
-            <i class="fa-solid fa-circle-info"></i>
-            <span>
-                Cada administrador pode conectar sua própria conta institucional.
-                O Gmail de recuperação é gerenciado exclusivamente pelo
-                superadministrador.
-            </span>
-        </div>
-
         <div class="email-settings-grid">
 
             {{-- GMAIL ADMINISTRATIVO --}}
@@ -59,8 +53,12 @@
             <section class="email-card">
 
                 <div class="email-card-header">
+
                     <div class="email-service-icon gmail-icon">
-                        <i class="fa-brands fa-google"></i>
+                        <img
+                            src="https://www.gstatic.com/images/branding/product/1x/gmail_2020q4_32dp.png"
+                            alt="Gmail"
+                        >
                     </div>
 
                     <div class="email-card-heading">
@@ -77,6 +75,7 @@
                             <span></span> Desconectado
                         </span>
                     @endif
+
                 </div>
 
                 <div class="email-card-body">
@@ -130,7 +129,6 @@
                         class="email-btn primary"
                     >
                         <i class="fa-solid fa-link"></i>
-
                         {{ $connection ? 'Reconectar Gmail' : 'Conectar Gmail' }}
                     </a>
 
@@ -161,16 +159,15 @@
 
             @if(auth()->user()->isSuperAdmin())
 
-                @php
-                    $recoveryConnection = $recoveryConnection ?? null;
-                @endphp
-
                 <section class="email-card">
 
                     <div class="email-card-header">
 
-                        <div class="email-service-icon recovery-icon">
-                            <i class="fa-solid fa-shield-halved"></i>
+                        <div class="email-service-icon gmail-icon">
+                            <img
+                                src="https://www.gstatic.com/images/branding/product/1x/gmail_2020q4_32dp.png"
+                                alt="Gmail"
+                            >
                         </div>
 
                         <div class="email-card-heading">
@@ -216,21 +213,23 @@
                             </div>
 
                             <p class="email-description">
-                                Esta conta é utilizada para enviar os códigos
-                                de recuperação de senha dos usuários.
+                                Esta conta é utilizada exclusivamente para
+                                enviar os códigos de recuperação de senha
+                                dos usuários.
                             </p>
 
                         @else
 
                             <div class="email-empty-state">
-                                <div class="email-empty-icon recovery-empty">
+
+                                <div class="email-empty-icon">
                                     <i class="fa-solid fa-shield-halved"></i>
                                 </div>
 
                                 <strong>Conta de recuperação não conectada</strong>
 
                                 <p>
-                                    Conecte a conta institucional do ByteShelf
+                                    Conecte a conta oficial do ByteShelf
                                     para permitir o envio de códigos de
                                     recuperação de senha.
                                 </p>
@@ -238,6 +237,7 @@
                                 <small class="email-expected-account">
                                     Conta esperada: byteshelf2026@gmail.com
                                 </small>
+
                             </div>
 
                         @endif
@@ -281,39 +281,28 @@
 
         </div>
 
-        <div class="email-security-note">
-            <i class="fa-solid fa-shield-halved"></i>
-
-            <div>
-                <strong>Segurança das contas</strong>
-
-                <p>
-                    Os tokens de autorização são armazenados de forma
-                    criptografada. Cada administrador utiliza sua própria
-                    conexão, enquanto a conta de recuperação permanece
-                    restrita ao superadministrador.
-                </p>
-            </div>
-        </div>
-
     </main>
 </div>
 
 @endsection
 
 
-@push('styles')
-    <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;700&display=swap" rel="stylesheet">
-    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
-    <link rel="stylesheet" href="{{ asset('css/global.css') }}">
-    <link rel="stylesheet" href="{{ asset('css/perfil.css') }}">
+{{-- ESTILOS DA PÁGINA --}}
 
+@push('styles')
+
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@300;400;600;700&display=swap" rel="stylesheet">
+
+<link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
+
+<link rel="stylesheet" href="{{ asset('css/perfil.css') }}">
 
 <style>
 
 .email-settings-page {
     padding-bottom: 45px;
     font-family: 'Montserrat', sans-serif;
+    min-width: 0;
 }
 
 .email-page-header {
@@ -358,36 +347,49 @@
     flex-shrink: 0;
 }
 
-.email-info-banner {
-    display: flex;
-    align-items: flex-start;
-    gap: 12px;
-    padding: 16px 18px;
-    background: #edf4ff;
-    border: 1px solid #d8e6ff;
-    border-radius: 12px;
-    color: #315b96;
+
+/* ALERTAS */
+
+.email-alert {
+    padding: 13px 16px;
+    border-radius: 9px;
+    margin-bottom: 18px;
     font-size: 13px;
-    line-height: 1.6;
-    margin-bottom: 25px;
 }
 
-.email-info-banner i {
-    margin-top: 3px;
-    font-size: 17px;
+.email-alert i {
+    margin-right: 7px;
 }
+
+.email-alert.success {
+    background: #e7f7ee;
+    color: #176b38;
+}
+
+.email-alert.error {
+    background: #fdeaea;
+    color: #a12626;
+}
+
+
+/* ORGANIZAÇÃO DOS CARDS */
 
 .email-settings-grid {
-    display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    display: flex;
+    flex-direction: column;
     gap: 22px;
-    align-items: stretch;
+    width: 100%;
+    max-width: 950px;
 }
+
+
+/* CARD */
 
 .email-card {
     display: flex;
     flex-direction: column;
     min-width: 0;
+    width: 100%;
     background: #ffffff;
     border: 1px solid #e8edf4;
     border-radius: 16px;
@@ -403,26 +405,32 @@
     border-bottom: 1px solid #edf0f5;
 }
 
+
+/* LOGO GMAIL */
+
 .email-service-icon {
-    width: 45px;
-    height: 45px;
+    width: 48px;
+    height: 48px;
     display: flex;
     align-items: center;
     justify-content: center;
     border-radius: 12px;
-    font-size: 21px;
+    background: #fff;
     flex-shrink: 0;
 }
 
-.gmail-icon {
-    background: #fff0ed;
-    color: #d84c3e;
+.email-service-icon img {
+    width: 34px;
+    height: 34px;
+    object-fit: contain;
 }
 
-.recovery-icon {
-    background: #edf2ff;
-    color: #315bc2;
+.gmail-icon {
+    background: #fff5f3;
 }
+
+
+/* TÍTULOS DOS CARDS */
 
 .email-card-heading {
     flex: 1;
@@ -433,6 +441,7 @@
     font-size: 16px;
     color: #253247;
     margin: 0 0 5px;
+    font-weight: 700;
 }
 
 .email-card-heading p {
@@ -441,6 +450,9 @@
     line-height: 1.4;
     margin: 0;
 }
+
+
+/* STATUS */
 
 .email-badge {
     display: inline-flex;
@@ -469,6 +481,9 @@
     color: #a66a16;
     background: #fff5e5;
 }
+
+
+/* CONTEÚDO */
 
 .email-card-body {
     padding: 22px;
@@ -525,6 +540,9 @@
     line-height: 1.6;
 }
 
+
+/* ESTADO SEM CONEXÃO */
+
 .email-empty-state {
     min-height: 180px;
     display: flex;
@@ -548,11 +566,6 @@
     margin-bottom: 14px;
 }
 
-.email-empty-icon.recovery-empty {
-    background: #f0f2ff;
-    color: #596cc3;
-}
-
 .email-empty-state strong {
     color: #354157;
     font-size: 14px;
@@ -573,6 +586,9 @@
     font-weight: 600;
 }
 
+
+/* IDENTIFICAÇÃO DO SUPERADMIN */
+
 .email-admin-label {
     display: inline-flex;
     align-items: center;
@@ -585,6 +601,9 @@
     font-size: 10px;
     font-weight: 600;
 }
+
+
+/* BOTÕES */
 
 .email-card-footer {
     display: flex;
@@ -608,6 +627,7 @@
     padding: 10px 14px;
     border: none;
     border-radius: 8px;
+    font-family: 'Montserrat', sans-serif;
     font-size: 12px;
     font-weight: 600;
     text-decoration: none;
@@ -633,68 +653,22 @@
     background: #ffe0e0;
 }
 
-.email-security-note {
-    display: flex;
-    align-items: flex-start;
-    gap: 13px;
-    margin-top: 25px;
-    padding: 18px;
-    background: #f7f9fc;
-    border: 1px solid #e9edf3;
-    border-radius: 12px;
-}
 
-.email-security-note > i {
-    color: #2457a6;
-    font-size: 19px;
-    margin-top: 2px;
-}
-
-.email-security-note strong {
-    display: block;
-    color: #344158;
-    font-size: 13px;
-    margin-bottom: 5px;
-}
-
-.email-security-note p {
-    color: #8490a1;
-    font-size: 12px;
-    line-height: 1.6;
-    margin: 0;
-}
-
-.email-alert {
-    padding: 13px 16px;
-    border-radius: 9px;
-    margin-bottom: 18px;
-    font-size: 13px;
-}
-
-.email-alert i {
-    margin-right: 7px;
-}
-
-.email-alert.success {
-    background: #e7f7ee;
-    color: #176b38;
-}
-
-.email-alert.error {
-    background: #fdeaea;
-    color: #a12626;
-}
-
-@media (max-width: 1050px) {
-    .email-settings-grid {
-        grid-template-columns: 1fr;
-    }
-}
+/* RESPONSIVIDADE */
 
 @media (max-width: 600px) {
 
+    .email-page-header {
+        gap: 12px;
+    }
+
     .email-page-header h1 {
         font-size: 22px;
+    }
+
+    .email-page-header p {
+        font-size: 12px;
+        line-height: 1.5;
     }
 
     .email-header-icon {
@@ -708,12 +682,21 @@
         padding: 17px;
     }
 
+    .email-card-heading {
+        flex: 1 1 calc(100% - 65px);
+    }
+
+    .email-badge {
+        margin-left: 61px;
+    }
+
     .email-card-body {
         padding: 17px;
     }
 
     .email-card-footer {
         padding: 15px 17px;
+        flex-direction: column;
     }
 
     .email-card-footer form,
@@ -721,9 +704,10 @@
         width: 100%;
     }
 
-    .email-info-banner {
-        font-size: 12px;
+    .email-card-footer form button {
+        width: 100%;
     }
+
 }
 
 </style>
