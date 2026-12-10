@@ -41,4 +41,15 @@ return [
         'redirect' => env('GOOGLE_REDIRECT_URI'),
     ],
 
+   'gmail' => [
+    'client_id' => env('GMAIL_CLIENT_ID'),
+    'client_secret' => env('GMAIL_CLIENT_SECRET'),
+    'redirect' => env('GMAIL_REDIRECT_URI'),
+    'recovery_email' => env(
+        'GMAIL_RECOVERY_EMAIL',
+        'byteshelf2026@gmail.com'
+    ),
+],
+
+
 ];

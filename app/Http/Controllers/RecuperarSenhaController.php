@@ -8,7 +8,9 @@ use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
-use Illuminate\Support\Facades\Mail;
+use App\Models\GmailConnection;
+use App\Services\GmailApiService;
+use Throwable;
 
 class RecuperarSenhaController extends Controller
 {
@@ -35,52 +37,117 @@ class RecuperarSenhaController extends Controller
     }
 
     // Envia o código de 6 dígitos por e-mail.
-    public function enviarCodigo(Request $request)
-    {
-        $request->validate([
-            'email' => ['required', 'email'],
-        ], [
-            'email.required' => 'Informe seu e-mail institucional.',
-            'email.email' => 'Informe um e-mail válido.',
-        ]);
 
-        if (! $this->dominioValido($request->email)) {
-            return back()
-                ->withErrors(['email' => 'Use seu e-mail institucional (@aluno.iffar.edu.br, @iffar.edu.br ou @iffarroupilha.edu.br).'])
-                ->onlyInput('email');
-        }
+public function enviarCodigo(
+    Request $request,
+    GmailApiService $gmail
+) {
+    $request->validate([
+        'email' => ['required', 'email'],
+    ], [
+        'email.required' => 'Informe seu e-mail institucional.',
+        'email.email' => 'Informe um e-mail válido.',
+    ]);
 
-        $user = User::where('email', $request->email)->first();
+    if (!$this->dominioValido($request->email)) {
+        return back()
+            ->withErrors([
+                'email' => 'Use seu e-mail institucional (@aluno.iffar.edu.br, @iffar.edu.br ou @iffarroupilha.edu.br).'
+            ])
+            ->onlyInput('email');
+    }
 
-        if (! $user) {
-            return back()
-                ->withErrors(['email' => 'E-mail não cadastrado.'])
-                ->onlyInput('email');
-        }
+    $user = User::where('email', $request->email)->first();
 
-        $codigo = str_pad((string) random_int(0, 999999), 6, '0', STR_PAD_LEFT);
+    if (!$user) {
+        return back()
+            ->withErrors(['email' => 'E-mail não cadastrado.'])
+            ->onlyInput('email');
+    }
+
+    $recoveryEmail = strtolower(
+        config(
+            'services.gmail.recovery_email',
+            'byteshelf2026@gmail.com'
+        )
+    );
+
+    $connection = GmailConnection::query()
+        ->whereNull('user_id')
+        ->where('purpose', GmailConnection::PURPOSE_RECOVERY)
+        ->where('email', $recoveryEmail)
+        ->first();
+
+    if (!$connection) {
+        return back()
+            ->withErrors([
+                'email' => 'O serviço de recuperação de senha ainda não está configurado.'
+            ])
+            ->onlyInput('email');
+    }
+
+    $codigo = str_pad(
+        (string) random_int(0, 999999),
+        6,
+        '0',
+        STR_PAD_LEFT
+    );
+
+    DB::table('codigos_recuperacao')
+        ->where('email', $request->email)
+        ->delete();
+
+    DB::table('codigos_recuperacao')->insert([
+        'email' => $request->email,
+        'codigo' => $codigo,
+        'expira_em' => Carbon::now()->addMinutes(
+            self::TEMPO_EXPIRACAO_MINUTOS
+        ),
+        'created_at' => now(),
+        'updated_at' => now(),
+    ]);
+
+    try {
+        $mail = new CodigoRecuperacaoMail($codigo);
+
+        $gmail->sendHtml(
+            $connection,
+            $request->email,
+            'Código de recuperação de senha - ByteShelf',
+            $mail->render()
+        );
+
+    } catch (Throwable $exception) {
+        report($exception);
 
         DB::table('codigos_recuperacao')
             ->where('email', $request->email)
             ->delete();
 
-        DB::table('codigos_recuperacao')->insert([
-            'email' => $request->email,
-            'codigo' => $codigo,
-            'expira_em' => Carbon::now()->addMinutes(self::TEMPO_EXPIRACAO_MINUTOS),
-            'created_at' => now(),
-            'updated_at' => now(),
-        ]);
-
-        Mail::to($request->email)->send(new CodigoRecuperacaoMail($codigo));
-
-        $request->session()->put('recuperacao_email', $request->email);
-        $request->session()->forget('recuperacao_codigo_validado');
-
-        return redirect()
-            ->route('codigo.form')
-            ->with('status', 'Código enviado para o seu e-mail institucional.');
+        return back()
+            ->withErrors([
+                'email' => 'Não foi possível enviar o código. Tente novamente mais tarde.'
+            ])
+            ->onlyInput('email');
     }
+
+    $request->session()->put(
+        'recuperacao_email',
+        $request->email
+    );
+
+    $request->session()->forget(
+        'recuperacao_codigo_validado'
+    );
+
+    return redirect()
+        ->route('codigo.form')
+        ->with(
+            'status',
+            'Código enviado para o seu e-mail institucional.'
+        );
+}
+
 
     // Tela 2: informar código.
     public function codigoForm(Request $request)

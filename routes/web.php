@@ -3,6 +3,7 @@
 use App\Http\Controllers\CarrinhoController;
 use App\Http\Controllers\CategoriaController;
 use App\Http\Controllers\ComponenteController;
+use App\Http\Controllers\GmailOAuthController;
 use App\Http\Controllers\LoginController;
 use App\Http\Controllers\MensagemEmailController;
 use App\Http\Controllers\NotificacaoController;
@@ -15,6 +16,10 @@ use App\Http\Controllers\RegulamentoController;
 use App\Http\Controllers\UserController;
 use Illuminate\Support\Facades\Route;
 
+// ==========================================
+// ROTAS PÚBLICAS
+// ==========================================
+
 Route::view('/', 'login')->name('paglogin');
 Route::view('/login', 'login')->name('login');
 
@@ -24,12 +29,14 @@ Route::post('/login', [LoginController::class, 'authenticate'])
 
 Route::view('/cadastro', 'cadastro')->name('cadastro');
 
+// Login com Google
 Route::get('/auth/google', [UserController::class, 'redirectToGoogle'])
     ->name('google.redirect');
 
 Route::get('/auth/google/callback', [UserController::class, 'handleGoogleCallback'])
     ->name('google.callback');
 
+// Recuperação de senha
 Route::get('/recuperacaosenha', [RecuperarSenhaController::class, 'create'])
     ->name('password.request');
 
@@ -49,6 +56,11 @@ Route::get('/nova-senha', [RecuperarSenhaController::class, 'novaSenhaForm'])
 
 Route::post('/nova-senha', [RecuperarSenhaController::class, 'redefinirSenha'])
     ->name('nova.senha.update');
+
+
+// ==========================================
+// ROTAS DE USUÁRIOS AUTENTICADOS
+// ==========================================
 
 Route::middleware('auth')->group(function () {
 
@@ -123,6 +135,11 @@ Route::middleware('auth')->group(function () {
         ->name('propostas.status');
 });
 
+
+// ==========================================
+// ROTAS DE USUÁRIOS NÃO BLOQUEADOS
+// ==========================================
+
 Route::middleware(['auth', 'NotBlocked'])->group(function () {
 
     Route::post('/carrinho/add/{id}', [CarrinhoController::class, 'adicionar'])
@@ -162,10 +179,59 @@ Route::middleware(['auth', 'NotBlocked'])->group(function () {
         ->name('propostas.store');
 });
 
+
+// ==========================================
+// GMAIL - ADMINISTRADORES
+// ==========================================
+
+Route::middleware(['auth', 'IsAdmin'])->group(function () {
+
+    Route::get('/admin/gmail', [GmailOAuthController::class, 'index'])
+        ->name('admin.gmail.index');
+
+    Route::get('/admin/gmail/conectar', [GmailOAuthController::class, 'adminConnect'])
+        ->name('admin.gmail.connect');
+
+    Route::delete('/admin/gmail/desconectar', [GmailOAuthController::class, 'adminDisconnect'])
+        ->name('admin.gmail.disconnect');
+});
+
+
+// ==========================================
+// GMAIL - RECUPERAÇÃO E CALLBACK
+// ==========================================
+
+Route::middleware(['auth'])->group(function () {
+
+    // Callback compartilhado.
+    // O controlador verifica a identidade do usuário.
+
+    Route::get('/admin/gmail/callback', [GmailOAuthController::class, 'callback'])
+        ->name('admin.gmail.callback');
+
+    // Exclusivo do superadministrador.
+
+    Route::get('/admin/gmail/recuperacao', [GmailOAuthController::class, 'recoverySettings'])
+        ->name('admin.gmail.recovery');
+
+    Route::get('/admin/gmail/recuperacao/conectar', [GmailOAuthController::class, 'recoveryConnect'])
+        ->name('admin.gmail.recovery.connect');
+
+    Route::delete('/admin/gmail/recuperacao/desconectar', [GmailOAuthController::class, 'recoveryDisconnect'])
+        ->name('admin.gmail.recovery.disconnect');
+});
+
+
+// ==========================================
+// DEMAIS ROTAS ADMINISTRATIVAS
+// ==========================================
+
 Route::middleware(['auth', 'IsAdmin'])->group(function () {
 
     Route::get('/relatorios', [RelatorioController::class, 'index'])
         ->name('relatorios.index');
+
+    // Gerenciamento de prazos
 
     Route::post('/prazos/periodos', [PrazoController::class, 'salvar'])
         ->name('prazos.periodos.store');
@@ -175,6 +241,8 @@ Route::middleware(['auth', 'IsAdmin'])->group(function () {
 
     Route::delete('/prazos/periodos/{periodo}', [PrazoController::class, 'remover'])
         ->name('prazos.periodos.destroy');
+
+    // Gerenciamento de usuários
 
     Route::get('/users', [UserController::class, 'index'])
         ->name('users.index');
@@ -191,20 +259,25 @@ Route::middleware(['auth', 'IsAdmin'])->group(function () {
     Route::patch('/user/{id}/bloqueio', [UserController::class, 'toggleBlock'])
         ->name('user.block');
 
-    // Promoção de usuários para administrador.
     Route::patch('/user/{id}/promover', [UserController::class, 'promoverAdministrador'])
         ->whereNumber('id')
         ->name('user.promover');
 
+    // Categorias
+
     Route::resource('categoria', CategoriaController::class)
         ->parameters(['categoria' => 'categoria'])
         ->except(['index']);
+
+    // Componentes
 
     Route::resource('componente', ComponenteController::class)
         ->except(['index', 'show']);
 
     Route::get('/componentes/estragados', [ComponenteController::class, 'estragados'])
         ->name('componentes.estragados');
+
+    // Pedidos
 
     Route::post('/pedidos/{id}/conferir-estoque', [PedidoController::class, 'conferirEstoque'])
         ->name('pedidos.conferirEstoque');
@@ -226,17 +299,23 @@ Route::middleware(['auth', 'IsAdmin'])->group(function () {
     Route::post('/pedidos/reservas/{id}/devolver', [PedidoController::class, 'devolverReserva'])
         ->name('pedidos.reservas.devolver');
 
+    // Regulamento
+
     Route::get('/admin/regulamento/editar', [RegulamentoController::class, 'edit'])
         ->name('admin.regulamento.edit');
 
     Route::put('/admin/regulamento', [RegulamentoController::class, 'update'])
         ->name('admin.regulamento.update');
 
+    // Propostas
+
     Route::patch('/propostas/{id}/aprovar', [PropostaController::class, 'aprovar'])
         ->name('propostas.aprovar');
 
     Route::patch('/propostas/{id}/rejeitar', [PropostaController::class, 'rejeitar'])
         ->name('propostas.rejeitar');
+
+    // Envio de mensagens
 
     Route::get('/enviar-mensagem', [MensagemEmailController::class, 'form'])
         ->name('mensagens.form');
