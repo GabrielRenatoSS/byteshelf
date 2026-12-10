@@ -27,7 +27,7 @@
                 <form class="pesquisa" method="GET" action="{{ route('catalogo') }}"><input type="search" id="campoPesquisa" name="pesquisa" value="{{ request('pesquisa') }}" placeholder="Procure aqui seu componente..." aria-label="Pesquisar componente"><input type="hidden" name="categoria" value="{{ request('categoria') }}"><button class="search-icon" type="submit" aria-label="Pesquisar"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i></button></form>
             </div>
 
-            <div class="catalogo-grid" id="catalogo">@include('catalog.cards')</div><div class="pagination">{{ $componentes->links() }}</div>
+            <div class="catalogo-grid" id="catalogo">@include('catalog.cards')</div><div class="pagination">{{ $componentes->links('catalog.pagination') }}</div>
         </main>
     </div>
 

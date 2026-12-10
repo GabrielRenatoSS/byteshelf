@@ -109,7 +109,7 @@
 
         <!-- ================= PRODUTOS ================= -->
 
-        <div class="catalogo-grid" id="catalogo">@include('catalog.cards')</div><div class="pagination">{{ $componentes->links() }}</div>
+        <div class="catalogo-grid" id="catalogo">@include('catalog.cards')</div><div class="pagination">{{ $componentes->links('catalog.pagination') }}</div>
 
 
     </main>
